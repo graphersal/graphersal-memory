@@ -1,17 +1,18 @@
 // The Memory tab: the memories of the selection (filters: kind, scope, source, replaced ones),
 // search by meaning (what the agent gets from memories(text)), a memory in full, and create /
-// edit / pin / forget. An imported memory may be edited here: the edit detaches it from its
-// file (a later change of that file no longer replaces it); it is not forgotten here.
+// edit / pin / move (between its project and the global memory) / forget. An imported memory
+// may be edited or moved here: that detaches it from its file (a later change of that file no
+// longer replaces it); it is not forgotten here.
 
 import { ref, reactive, watch, onMounted, computed } from 'vue';
 import * as model from './model.js';
-import { state, init, Header, MemoryForm, forSelection, one, errorText, changed } from './shared.js';
+import { state, init, Header, MemoryForm, MoveDialog, forSelection, one, errorText, changed } from './shared.js';
 
 const PAGE = 100;
 
 export default {
   props: { api: { type: Object, required: true }, params: { type: Object, default: () => ({}) } },
-  components: { Header, MemoryForm },
+  components: { Header, MemoryForm, MoveDialog },
   setup(props) {
     const filters = reactive({ kind: '', scope: '', source: '', superseded: false });
     const text = ref('');
@@ -23,6 +24,7 @@ export default {
     const openedRaw = ref(null);
     const editing = ref(null);
     const creating = ref(false);
+    const moving = ref(null);
     const error = ref('');
     const busy = ref(false);
 
@@ -74,6 +76,7 @@ export default {
         opened.value = model.memoryRow(answer, state.projects, row.context);
         editing.value = null;
         creating.value = false;
+        moving.value = null;
       } catch (err) {
         error.value = errorText(err);
       }
@@ -82,6 +85,10 @@ export default {
     async function onAction(id, row) {
       if (id === 'edit') {
         editing.value = { memory: openedRaw.value, project: row.context };
+        return;
+      }
+      if (id === 'to-global' || id === 'to-project') {
+        moving.value = row;
         return;
       }
       if (id === 'pin' || id === 'unpin') {
@@ -98,6 +105,11 @@ export default {
         opened.value = null;
         changed();
       }
+    }
+
+    function moveDone(moved) {
+      moving.value = null;
+      open(moved);
     }
 
     function formDone() {
@@ -125,7 +137,7 @@ export default {
     const importNote = computed(() => model.importNote(opened.value));
     return {
       filters, text, rows, total, opened, editing, creating, error, busy, searched, more, importNote,
-      list, search, open, onAction, formDone, formCancel, state, model,
+      moving, list, search, open, onAction, moveDone, formDone, formCancel, state, model,
       clear: () => { text.value = ''; list(); },
     };
   },
@@ -140,7 +152,7 @@ export default {
       <select v-model="filters.scope" aria-label="Scope" :disabled="!!searched"><option value="">project and global</option><option value="project">project only</option><option value="global">global only</option></select>
       <select v-model="filters.source" aria-label="Source" :disabled="!!searched"><option value="">every source</option><option v-for="s in model.SOURCES" :key="s.id" :value="s.id">{{ s.text }}</option></select>
       <label class="mem-check-label"><input type="checkbox" v-model="filters.superseded" :disabled="!!searched"> show replaced</label>
-      <button class="btn primary" type="button" @click="creating = true; editing = null">+ New</button>
+      <button class="btn primary" type="button" @click="creating = true; editing = null; moving = null">+ New</button>
     </div>
     <p v-if="error" class="mem-error" role="alert">{{ error }}</p>
     <div class="mem-split">
@@ -155,6 +167,7 @@ export default {
       <div class="mem-open">
         <MemoryForm v-if="creating" :api="api" :project="state.selection" @done="formDone" @cancel="formCancel" />
         <MemoryForm v-else-if="editing" :key="editing.memory.slug" :api="api" :memory="editing.memory" :project="editing.project" @done="formDone" @cancel="formCancel" />
+        <MoveDialog v-else-if="moving" :key="'move/' + moving.scope + '/' + moving.slug" :api="api" :row="moving" @done="moveDone" @cancel="moving = null" />
         <template v-else-if="opened">
           <p v-if="importNote" class="mem-note-box">{{ importNote }}</p>
           <component :is="api.card('memory', opened, {onAction})" />

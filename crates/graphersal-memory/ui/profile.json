@@ -45,6 +45,8 @@
         { "id": "edit", "text": "Edit" },
         { "id": "pin", "text": "Pin", "unless": "pinned", "title": "Load it at the start of every session" },
         { "id": "unpin", "text": "Unpin", "when": "pinned" },
+        { "id": "to-global", "text": "Make global", "when": "can_go_global", "title": "Every project sees it" },
+        { "id": "to-project", "text": "Move to a project…", "when": "can_go_project", "title": "Only that project sees it" },
         { "id": "forget", "text": "Forget", "kind": "danger", "unless": "imported" }
       ]
     },

@@ -175,5 +175,126 @@
         "default": ""
       }
     ]
+  },
+  {
+    "name": "move_memory",
+    "description": "UI: move a memory between this project and the global memory (to global|project; links that cannot hold there are dropped and named; an imported one is detached from its file). dry_run: only what would happen.",
+    "params": [
+      {
+        "name": "slug",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        }
+      },
+      {
+        "name": "to",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "global",
+            "project"
+          ]
+        }
+      },
+      {
+        "name": "dry_run",
+        "schema": {
+          "type": "boolean"
+        },
+        "default": false
+      },
+      {
+        "name": "project",
+        "schema": {
+          "type": "string"
+        },
+        "default": ""
+      }
+    ]
+  },
+  {
+    "name": "set_link",
+    "description": "UI: add (remove: true takes away) the link label from memory slug to other: relates_to, supersedes, narrows (project -> global), conflicts_with (one scope); instead: a label whose links between the two go first; scope/other_scope pick project|global.",
+    "params": [
+      {
+        "name": "slug",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        }
+      },
+      {
+        "name": "other",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        }
+      },
+      {
+        "name": "label",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "relates_to",
+            "supersedes",
+            "narrows",
+            "conflicts_with"
+          ]
+        }
+      },
+      {
+        "name": "remove",
+        "schema": {
+          "type": "boolean"
+        },
+        "default": false
+      },
+      {
+        "name": "instead",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "",
+            "relates_to",
+            "supersedes",
+            "narrows",
+            "conflicts_with"
+          ]
+        },
+        "default": ""
+      },
+      {
+        "name": "scope",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "",
+            "project",
+            "global"
+          ]
+        },
+        "default": ""
+      },
+      {
+        "name": "other_scope",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "",
+            "project",
+            "global"
+          ]
+        },
+        "default": ""
+      },
+      {
+        "name": "project",
+        "schema": {
+          "type": "string"
+        },
+        "default": ""
+      }
+    ]
   }
 ]

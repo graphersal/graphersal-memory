@@ -167,11 +167,62 @@ export function memoryRow(row, projects = [], context = '') {
     links: listText(row.links),
     linked_from: listText(row.linked_from),
     about: listText(row.about),
+    // The card's Move button: a project memory goes global, a global one into a project.
+    can_go_global: row.scope === 'project',
+    can_go_project: row.scope === 'global',
     // The project the writes of this card pass: its own project, else the one looked at.
     context: row.scope === 'global' ? (context === ALL ? GLOBAL : context) : projectId || context,
   };
   if (out.context === ALL) out.context = GLOBAL;
   return out;
+}
+
+/**
+ * The arguments of `move_memory` for a memory row: a project memory goes global (`project` = its
+ * project); a global one goes into `target` (a project id). `{refused}` when there is no target.
+ */
+export function moveArgs(row, target = '', dryRun = false) {
+  if (row.scope === 'project') return { slug: row.slug, to: 'global', dry_run: dryRun, project: row.project || row.context || '' };
+  if (!target || target === ALL) return { refused: 'Choose the project it moves to.' };
+  return { slug: row.slug, to: 'project', dry_run: dryRun, project: target };
+}
+
+/** The project a global memory moves to by default: the selected project, else the first one. */
+export function defaultMoveTarget(selection, projects = []) {
+  if (selection !== ALL && selection !== GLOBAL && projects.some((p) => p.id === selection)) return selection;
+  return projects.length ? projects[0].id : '';
+}
+
+/** The words of an edge label in the move plan and the link editor. */
+const LINK_WORDS = Object.freeze({
+  relates_to: 'related to', supersedes: 'replaces / replaced by', narrows: 'narrows / narrowed by',
+  conflicts_with: 'open conflict with', about: 'about', wrote: 'written by session', compared_with: 'checked against instruction line',
+  edited: 'edited', contains: 'contains',
+});
+
+/**
+ * What a move does, in plain lines, from `move_memory`'s answer (`dry_run` or done): the links
+ * that cannot hold in the new scope and go, and the file an imported memory is detached from.
+ */
+export function movePlanLines(plan) {
+  if (!plan) return [];
+  const out = [];
+  const dropped = Array.isArray(plan.links_dropped) ? plan.links_dropped : [];
+  for (const d of dropped) out.push(`The link "${LINK_WORDS[d.label] || d.label} ${d.other}" goes: ${d.why}.`);
+  if (plan.links_kept) out.push(`${plan.links_kept} ${plan.links_kept === 1 ? 'link stays' : 'links stay'}.`);
+  if (plan.detached_from) {
+    out.push(`It was imported from ${plan.detached_from}: it is detached from that file (the file keeps its text and no longer changes this memory).`);
+  }
+  return out;
+}
+
+/**
+ * The project a moved memory is read with afterwards: a global one with the project looked at
+ * (or none), a project one with its project.
+ */
+export function movedContext(args, selection) {
+  if (args.to === 'project') return args.project;
+  return selection === ALL ? GLOBAL : selection;
 }
 
 /**

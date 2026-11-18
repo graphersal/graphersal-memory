@@ -117,17 +117,65 @@ test('neighbourGraph: sessions and facts with their card rows, edges to drawn me
   assert.deepEqual(again.nodes.map((n) => n.id), ['fact:s1:decision:0', 'fact:s1:open_thread:0']);
 });
 
-test('card buttons: memories open, pin, settle in Conflicts, forget (never an imported one); conflicts settle', () => {
+test('card buttons: memories open, pin, link, move, settle in Conflicts, forget (never an imported one); links change; conflicts settle', () => {
   const sel = (data, label = 'memory', kind = 'node') => ({ kind, label, id: 'x', data });
-  assert.deepEqual(gm.cardActions(sel({ slug: 'a', pinned: false })).map((a) => a.id), ['open', 'pin', 'forget']);
-  assert.deepEqual(gm.cardActions(sel({ slug: 'a', pinned: true, has_conflict: true })).map((a) => a.id), ['open', 'unpin', 'conflicts', 'forget']);
-  assert.deepEqual(gm.cardActions(sel({ slug: 'a', imported: true })).map((a) => a.id), ['open', 'pin'], 'an imported memory may be pinned, never forgotten');
+  assert.deepEqual(gm.cardActions(sel({ slug: 'a', pinned: false, scope: 'project' })).map((a) => a.id), ['open', 'pin', 'link', 'move', 'forget']);
+  assert.deepEqual(gm.cardActions(sel({ slug: 'a', pinned: true, has_conflict: true, scope: 'project' })).map((a) => a.id), ['open', 'unpin', 'link', 'move', 'conflicts', 'forget']);
+  assert.deepEqual(gm.cardActions(sel({ slug: 'a', imported: true, scope: 'project' })).map((a) => a.id), ['open', 'pin', 'link', 'move'], 'an imported memory may be pinned and moved, never forgotten');
+  assert.equal(gm.cardActions(sel({ slug: 'a', scope: 'project' })).find((a) => a.id === 'move').text, 'Make global');
+  assert.equal(gm.cardActions(sel({ slug: 'a', scope: 'global' })).find((a) => a.id === 'move').text, 'Move to a project…');
   assert.deepEqual(gm.cardActions(sel({}, 'session')), []);
   assert.deepEqual(gm.cardActions(sel({}, 'fact')), []);
-  assert.deepEqual(gm.cardActions(sel({ from: 'tabs', to: 'spaces' }, 'supersedes', 'edge')), []);
+  assert.deepEqual(gm.cardActions(sel({ from: 'tabs', to: 'spaces' }, 'supersedes', 'edge')).map((a) => a.id), ['link-change', 'link-turn', 'link-remove']);
+  assert.deepEqual(gm.cardActions(sel({ from: 'tabs', to: 'g' }, 'narrows', 'edge')).map((a) => a.id), ['link-change', 'link-remove'], 'narrows does not turn around');
+  assert.deepEqual(gm.cardActions(sel({}, 'wrote', 'edge')), [], 'a session link is read-only');
   const conflict = sel({ from: 'tabs', to: 'spaces', context: '/w/app' }, 'conflicts_with', 'edge');
-  assert.deepEqual(gm.cardActions(conflict).map((a) => a.text), ['tabs replaces spaces', 'spaces replaces tabs', 'Both hold', 'Open Conflicts']);
+  assert.deepEqual(gm.cardActions(conflict).map((a) => a.text), ['tabs replaces spaces', 'spaces replaces tabs', 'Both hold', 'Change…', 'Open Conflicts']);
   assert.deepEqual(gm.cardActions(null), []);
+});
+
+test('links: refusals, choices, arguments and the edge buttons\' writes', () => {
+  const a = gm.linkEnd({ slug: 'a', scope: 'project', project: '/w/app', context: '/w/app' });
+  const b = gm.linkEnd({ slug: 'b', scope: 'project', project: '/w/app', context: '/w/app' });
+  const g = gm.linkEnd({ slug: 'g', scope: 'global', project: '', context: '*' });
+  const other = gm.linkEnd({ slug: 'o', scope: 'project', project: '/w/other', context: '/w/other' });
+  assert.equal(gm.linkRefusal(a, b), null);
+  assert.match(gm.linkRefusal(a, a), /itself/);
+  assert.match(gm.linkRefusal(a, other), /two projects/);
+  assert.equal(gm.linkRefusal(a, g, 'narrows'), null);
+  assert.match(gm.linkRefusal(g, a, 'narrows'), /Only a project memory narrows/);
+  assert.match(gm.linkRefusal(a, g, 'conflicts_with'), /do not conflict/);
+  const disabled = (x, y) => gm.linkChoices(x, y).filter((c) => c.disabled).map((c) => c.id);
+  assert.deepEqual(disabled(a, b), ['narrows']);
+  assert.deepEqual(disabled(a, g), ['conflicts_with']);
+  assert.deepEqual(disabled(g, a), ['narrows', 'conflicts_with']);
+  assert.deepEqual(gm.linkArgs(a, g, 'narrows'), { slug: 'a', scope: 'project', other: 'g', other_scope: 'global', label: 'narrows', remove: false, instead: '', project: '/w/app' });
+  assert.equal(gm.linkArgs(g, a, 'relates_to').project, '/w/app', 'the project end\'s project');
+  assert.equal(gm.linkArgs(g, gm.linkEnd({ slug: 'h', scope: 'global', context: '*' }), 'relates_to').project, '', 'All projects: none');
+  assert.equal(gm.linkTitle(a, b, 'supersedes'), 'a replaces b');
+
+  const edge = {
+    kind: 'edge', label: 'supersedes', id: 'e1',
+    data: { from: 'a', to: 'b', from_scope: 'project', to_scope: 'project', from_project: '/w/app', to_project: '/w/app', context: '/w/app', title: 'a replaces b' },
+  };
+  const remove = gm.actionPlan('link-remove', edge);
+  assert.equal(remove.call, 'set_link');
+  assert.deepEqual(remove.args, { slug: 'a', scope: 'project', other: 'b', other_scope: 'project', label: 'supersedes', remove: true, instead: '', project: '/w/app' });
+  assert.match(remove.confirm, /Remove the link "a replaces b"/);
+  const turn = gm.actionPlan('link-turn', edge);
+  assert.deepEqual([turn.args.slug, turn.args.other, turn.args.instead], ['b', 'a', 'supersedes']);
+  const change = gm.actionPlan('link-change', edge);
+  assert.equal(change.dialog, 'link');
+  assert.equal(change.instead, 'supersedes');
+  assert.deepEqual([change.a.slug, change.b.slug], ['a', 'b']);
+  // A conflict's settle buttons still settle; Change opens the editor.
+  const pair = { ...edge, label: 'conflicts_with' };
+  assert.equal(gm.actionPlan('both', pair).call, 'settle');
+  assert.equal(gm.actionPlan('link-change', pair).dialog, 'link');
+  // A memory's Link and Move open the editors.
+  const mem = { kind: 'node', label: 'memory', id: 'm', data: { slug: 'a', scope: 'project' } };
+  assert.deepEqual(gm.actionPlan('link', mem), { dialog: 'link-from' });
+  assert.deepEqual(gm.actionPlan('move', mem), { dialog: 'move' });
 });
 
 test('actionPlan: the same writes as the Memory and Conflicts tabs', () => {

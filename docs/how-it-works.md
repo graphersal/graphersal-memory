@@ -484,7 +484,13 @@ conflict checks, the history and the start context work exactly as for the agent
   sessions, and the lines `status` and `doctor` print.
 - **Memory**: the list (filters: kind, project or global, written by the agent / here /
   imported file / other memory tool, replaced ones), search by meaning (the same search your
-  agent gets), a memory in full, and create, edit, pin and forget (forget always asks). A memory
+  agent gets), a memory in full, and create, edit, pin, move and forget (forget always asks).
+  Move makes a project memory global ("Make global") or puts a global one into a project ("Move
+  to a project…"); it first lists what changes: links that cannot hold in the new place go (a
+  narrows of a memory that becomes global, a conflict between a project memory and a global one,
+  links from other projects to a memory that becomes one project's), and a memory imported from
+  a file is detached from it (the file keeps its text; its later changes no longer reach this
+  memory, nor bring it back to its old place). A slug taken in the new place refuses the move. A memory
   imported from a file can be edited here too: the edit is kept, a later change of that file no
   longer replaces it ([edits win over the file](#conflicts-between-memories)), and the memory
   shows "Edited here; first imported from <file>". It is not forgotten here: edit or delete its
@@ -499,9 +505,15 @@ conflict checks, the history and the start context work exactly as for the agent
   tool calls), what it is about and what is about it, and the facts of those sessions. A session
   is linked once it has ended and was indexed, so a memory written in the running session shows
   none yet; a memory imported from a file says so instead (no session wrote it), and one written
-  in the UI has no session either. The graph only reads; its cards
-  write as the other tabs do (open in Memory, pin, settle a conflict, forget with a question,
-  never an imported memory).
+  in the UI has no session either. The drawing itself only reads; its cards write as the other
+  tabs do (open in Memory, pin, move, settle a conflict, forget with a question, never an
+  imported memory) and edit the links between memories: "Link to…" on a memory's card, then a
+  click on the other memory, opens the link editor (relates to, replaces, narrows the global,
+  contradicts; the kinds the two memories do not allow are greyed out with the reason, and ⇄
+  turns the link around); a selected link changes its kind, turns around (not narrows) or is
+  removed, so a replace made by mistake can be undone. The rules are the agent's: narrows only
+  from a project memory to a global one, a conflict only within one scope, a replaced memory's
+  open conflicts end, and no link joins memories of two projects.
 - **Always loaded**: exactly what a session of a project starts with, in delivery order and
   grouped as the agent sees it, the budget bar, the literal text, labels for what does not fully
   reach the agent ("cut: no room" over the budget, "shortened" when a line's text is cut at 300
@@ -538,8 +550,8 @@ the tab's session storage, from where the page hands it to the engine as the req
 it is never put into an address); requests from another site are refused (Host and Origin checks, no
 cross-origin headers); `GET` never changes anything. The daemon stays socket-only: `ui` hands
 each request over the socket to the daemon, which answers only the memory functions and the
-UI's own read and reorder functions (`overview`, `memory_list`, `set_order`, `session_list`,
-`memory_graph`, `memory_neighbours`),
+UI's own functions (`overview`, `memory_list`, `set_order`, `session_list`, `memory_graph`,
+`memory_neighbours`, and the writes `move_memory` and `set_link`),
 never the internal ones (indexing, merge, export, migrations), under the same access policy as
 the agent's `use` server.
 

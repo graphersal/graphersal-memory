@@ -96,3 +96,8 @@
 .mem-rules-waiting { margin: 8px 0; }
 .mem-rules-waiting summary { cursor: pointer; }
 .mem-rules-waiting-list { font-size: 13px; padding-left: 22px; overflow-wrap: anywhere; }
+/* The Graph tab's link editor and "Link to…" note, the move dialog. */
+.mem-linking { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mem-link-ends { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mem-link-kinds { display: grid; gap: 4px; margin: 6px 0; }
+.mem-link-kinds label { display: flex; gap: 6px; align-items: baseline; overflow-wrap: anywhere; }

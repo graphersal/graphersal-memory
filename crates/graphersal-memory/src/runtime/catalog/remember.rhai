@@ -15,6 +15,12 @@ fn remember(slug, kind, summary, body, why, how_to_apply, title, hook, pinned, o
         return #{slug: slug, scope: if scoped { "project" } else { "global" }, created: false, kept: "edited", file: edited[0],
                  note: "the memory " + slug + " was edited in graphersal-memory after its import from " + edited[0] + ": the edited text was kept"};
     }
+    // A memory moved to the other scope in the browser UI (move_memory) keeps its file as
+    // edited_from: that file's import keeps the moved memory instead of writing it back here.
+    if imported && other != "" && g.v(other).has_label("memory").has("edited_from", from_file.path).count().next() > 0 {
+        return #{slug: slug, scope: if scoped { "global" } else { "project" }, created: false, kept: "edited", file: from_file.path,
+                 note: "the memory " + slug + " was moved to the " + (if scoped { "global memory" } else { "project" }) + " in graphersal-memory after its import from " + from_file.path + ": the moved memory was kept"};
+    }
     // Any other write (an agent's, the browser UI's) to an imported memory detaches it from its
     // file: edited_from keeps the file it came from.
     let detached_from = "";

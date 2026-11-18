@@ -28,18 +28,21 @@ const QUERIES: &str = include_str!("catalog/queries.json");
 const INTERNAL: &str = include_str!("catalog/internal.json");
 
 /// Name, description and parameters of the browser UI's own functions (`graphersal-memory ui`):
-/// reads and the reordering the UI needs beside the memory functions, never offered as tools of
-/// the agent's servers (the daemon's relay context selects them, `crate::ui::relay`).
+/// reads, the reordering, the move between scopes and the link editing the UI needs beside the
+/// memory functions, never offered as tools of the agent's servers (the daemon's relay context
+/// selects them, `crate::ui::relay`).
 const UI: &str = include_str!("catalog/ui.json");
 
 /// The browser UI's functions, in the order of `catalog/ui.json`.
-pub const UI_FUNCTIONS: [&str; 6] = [
+pub const UI_FUNCTIONS: [&str; 8] = [
     "overview",
     "memory_list",
     "set_order",
     "session_list",
     "memory_graph",
     "memory_neighbours",
+    "move_memory",
+    "set_link",
 ];
 
 /// The internal functions, in the order of `catalog/internal.json`.
@@ -117,6 +120,8 @@ fn body(name: &str) -> Option<&'static str> {
         "overview" => include_str!("catalog/overview.rhai"),
         "memory_list" => include_str!("catalog/memory_list.rhai"),
         "set_order" => include_str!("catalog/set_order.rhai"),
+        "move_memory" => include_str!("catalog/move_memory.rhai"),
+        "set_link" => include_str!("catalog/set_link.rhai"),
         "session_list" => include_str!("catalog/session_list.rhai"),
         "memory_graph" => include_str!("catalog/memory_graph.rhai"),
         "memory_neighbours" => include_str!("catalog/memory_neighbours.rhai"),
@@ -1368,6 +1373,388 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("no memory a"), "{err}");
+    }
+
+    /// The memory edges of a store as (label, from, to) triples, ids as written.
+    fn memory_edges(session: &mut Session) -> Vec<(String, String, String)> {
+        let mut out = Vec::new();
+        for project in ["/p", "/q", ""] {
+            let graph = call(session, "memory_graph", &json!({"project": project})).unwrap();
+            for e in graph["edges"].as_array().unwrap() {
+                let triple = (
+                    e["label"].as_str().unwrap().to_string(),
+                    e["source"].as_str().unwrap().to_string(),
+                    e["target"].as_str().unwrap().to_string(),
+                );
+                if !out.contains(&triple) {
+                    out.push(triple);
+                }
+            }
+        }
+        out
+    }
+
+    fn has_edge(edges: &[(String, String, String)], label: &str, from: &str, to: &str) -> bool {
+        edges
+            .iter()
+            .any(|(l, f, t)| l == label && f == from && t == to)
+    }
+
+    #[test]
+    fn move_memory_takes_a_project_memory_global_with_the_links_that_hold() {
+        let mut session = conflict_store(&[
+            ("tabs", "project", "Indent with tabs"),
+            ("spaces", "project", "Indent with spaces"),
+            ("near", "project", "A neighbour"),
+            ("g", "global", "Global rule"),
+        ]);
+        call_in(
+            &mut session,
+            "settle",
+            json!({"slug": "tabs", "decision": "narrows", "other": "g"}),
+        );
+        call_in(
+            &mut session,
+            "settle",
+            json!({"slug": "tabs", "decision": "conflict", "other": "spaces"}),
+        );
+        remember_in(
+            &mut session,
+            json!({"slug": "near", "summary": "A neighbour", "links": ["tabs"]}),
+        );
+        call_in(
+            &mut session,
+            "pin",
+            json!({"slug": "tabs", "pinned": true, "order": 7}),
+        );
+        // The dry run names what would go and changes nothing.
+        let plan = call_in(
+            &mut session,
+            "move_memory",
+            json!({"slug": "tabs", "to": "global", "dry_run": true}),
+        );
+        assert_eq!(plan["dry_run"], true, "{plan}");
+        let dropped = plan["links_dropped"].as_array().unwrap();
+        let labels: Vec<&str> = dropped
+            .iter()
+            .map(|d| d["label"].as_str().unwrap())
+            .collect();
+        assert!(
+            labels.contains(&"narrows") && labels.contains(&"conflicts_with"),
+            "{plan}"
+        );
+        assert_eq!(plan["links_kept"], 1, "{plan}");
+        assert_eq!(
+            call_in(&mut session, "memory", json!({"slug": "tabs"}))["scope"],
+            "project"
+        );
+
+        let done = call_in(
+            &mut session,
+            "move_memory",
+            json!({"slug": "tabs", "to": "global"}),
+        );
+        assert!(done.get("dry_run").is_none(), "{done}");
+        let moved = call_in(&mut session, "memory", json!({"slug": "tabs"}));
+        assert_eq!(moved["scope"], "global", "{moved}");
+        assert_eq!(moved["pinned"], true, "{moved}");
+        assert_eq!(moved["order"], 7, "{moved}");
+        // Another project sees it now.
+        let there = call(
+            &mut session,
+            "memory",
+            &json!({"slug": "tabs", "project": "/q"}),
+        )
+        .unwrap();
+        assert_eq!(there["scope"], "global", "{there}");
+        let edges = memory_edges(&mut session);
+        assert!(
+            has_edge(&edges, "relates_to", "memory:near@/p", "memory:tabs"),
+            "{edges:?}"
+        );
+        assert!(
+            !edges
+                .iter()
+                .any(|(l, _, _)| l == "narrows" || l == "conflicts_with"),
+            "{edges:?}"
+        );
+        // And back: the global memory becomes a project's again.
+        call_in(
+            &mut session,
+            "move_memory",
+            json!({"slug": "tabs", "to": "project"}),
+        );
+        let back = call_in(&mut session, "memory", json!({"slug": "tabs"}));
+        assert_eq!(back["scope"], "project", "{back}");
+        assert!(has_edge(
+            &memory_edges(&mut session),
+            "relates_to",
+            "memory:near@/p",
+            "memory:tabs@/p"
+        ));
+        let gone = call(
+            &mut session,
+            "memory",
+            &json!({"slug": "tabs", "project": "/q"}),
+        )
+        .unwrap_err();
+        assert!(gone.contains("tabs"), "{gone}");
+    }
+
+    #[test]
+    fn move_memory_refuses_a_taken_slug_and_drops_other_projects_links() {
+        let mut session =
+            conflict_store(&[("rule", "global", "A global rule"), ("x", "project", "X")]);
+        // A memory of project /q that links to the global rule and narrows it.
+        call(
+            &mut session,
+            "remember",
+            &json!({"slug": "theirs", "kind": "project", "summary": "Theirs", "body": "Theirs",
+                    "links": ["rule"], "project": "/q"}),
+        )
+        .unwrap();
+        call(
+            &mut session,
+            "settle",
+            &json!({"slug": "theirs", "decision": "narrows", "other": "rule", "project": "/q"}),
+        )
+        .unwrap();
+        let done = call_in(
+            &mut session,
+            "move_memory",
+            json!({"slug": "rule", "to": "project"}),
+        );
+        let dropped = done["links_dropped"].as_array().unwrap();
+        assert_eq!(dropped.len(), 2, "{done}");
+        assert!(
+            dropped.iter().all(|d| d["other"] == "theirs"
+                && d["why"].as_str().unwrap().contains("another project")),
+            "{done}"
+        );
+        assert!(memory_edges(&mut session).is_empty());
+        // A slug taken in the scope it moves to: nothing moves.
+        remember_in(
+            &mut session,
+            json!({"slug": "x", "summary": "X global", "scope": "global"}),
+        );
+        let err = call(
+            &mut session,
+            "move_memory",
+            &json!({"slug": "x", "to": "global", "project": "/p"}),
+        )
+        .unwrap_err();
+        assert!(
+            err.contains("exists already") && err.contains("nothing was moved"),
+            "{err}"
+        );
+        assert_eq!(
+            call_in(&mut session, "memory", json!({"slug": "x"}))["scope"],
+            "project"
+        );
+        let err = call(
+            &mut session,
+            "move_memory",
+            &json!({"slug": "nope", "to": "global", "project": "/p"}),
+        )
+        .unwrap_err();
+        assert!(err.contains("no memory nope"), "{err}");
+        let err = call(
+            &mut session,
+            "move_memory",
+            &json!({"slug": "x", "to": "global", "project": ""}),
+        )
+        .unwrap_err();
+        assert!(err.contains("needs the project"), "{err}");
+    }
+
+    #[test]
+    fn a_moved_imported_memory_is_detached_and_its_file_does_not_bring_it_back() {
+        let mut session = conflict_store(&[]);
+        let file = json!({"path": "/h/.claude/projects/p/memory/style.md",
+                          "dir": "/h/.claude/projects/p/memory"});
+        remember_in(
+            &mut session,
+            json!({"slug": "style", "summary": "Use the house style", "from_file": file}),
+        );
+        let done = call_in(
+            &mut session,
+            "move_memory",
+            json!({"slug": "style", "to": "global"}),
+        );
+        assert_eq!(done["detached_from"], file["path"], "{done}");
+        let moved = call_in(&mut session, "memory", json!({"slug": "style"}));
+        assert_eq!(moved["scope"], "global", "{moved}");
+        assert_eq!(moved["edited_from"], file["path"], "{moved}");
+        assert!(moved.get("imported_at").is_none(), "{moved}");
+        // The file changes: its import keeps the moved memory and writes no project copy.
+        let again = remember_in(
+            &mut session,
+            json!({"slug": "style", "summary": "Use the new house style", "from_file": file}),
+        );
+        assert_eq!(again["kept"], "edited", "{again}");
+        let graph = call_in(&mut session, "memory_graph", json!({}));
+        assert_eq!(graph["nodes"].as_array().unwrap().len(), 1, "{graph}");
+        assert_eq!(
+            call_in(&mut session, "memory", json!({"slug": "style"}))["summary"],
+            "Use the house style"
+        );
+    }
+
+    #[test]
+    fn set_link_adds_changes_turns_and_removes_links_with_settles_rules() {
+        let mut session = conflict_store(&[
+            ("a", "project", "A"),
+            ("b", "project", "B"),
+            ("g", "global", "G"),
+        ]);
+        call_in(
+            &mut session,
+            "set_link",
+            json!({"slug": "a", "other": "b", "label": "relates_to"}),
+        );
+        assert!(has_edge(
+            &memory_edges(&mut session),
+            "relates_to",
+            "memory:a@/p",
+            "memory:b@/p"
+        ));
+        // relates_to becomes a conflict in one call.
+        call_in(
+            &mut session,
+            "set_link",
+            json!({"slug": "a", "other": "b", "label": "conflicts_with", "instead": "relates_to"}),
+        );
+        let edges = memory_edges(&mut session);
+        assert!(
+            has_edge(&edges, "conflicts_with", "memory:a@/p", "memory:b@/p"),
+            "{edges:?}"
+        );
+        assert!(
+            !has_edge(&edges, "relates_to", "memory:a@/p", "memory:b@/p"),
+            "{edges:?}"
+        );
+        // b replaces a: the conflict ends.
+        let done = call_in(
+            &mut session,
+            "set_link",
+            json!({"slug": "b", "other": "a", "label": "supersedes"}),
+        );
+        assert_eq!(done["label"], "supersedes", "{done}");
+        let edges = memory_edges(&mut session);
+        assert!(
+            has_edge(&edges, "supersedes", "memory:b@/p", "memory:a@/p"),
+            "{edges:?}"
+        );
+        assert!(
+            !edges.iter().any(|(l, _, _)| l == "conflicts_with"),
+            "{edges:?}"
+        );
+        assert_eq!(
+            call_in(&mut session, "memory", json!({"slug": "a"}))["superseded_by"][0]["slug"],
+            "b"
+        );
+        // The other way round only by turning it around.
+        let err = call(
+            &mut session,
+            "set_link",
+            &json!({"slug": "a", "other": "b", "label": "supersedes", "project": "/p"}),
+        )
+        .unwrap_err();
+        assert!(err.contains("turn that link around"), "{err}");
+        call_in(
+            &mut session,
+            "set_link",
+            json!({"slug": "a", "other": "b", "label": "supersedes", "instead": "supersedes"}),
+        );
+        let edges = memory_edges(&mut session);
+        assert!(
+            has_edge(&edges, "supersedes", "memory:a@/p", "memory:b@/p"),
+            "{edges:?}"
+        );
+        assert!(
+            !has_edge(&edges, "supersedes", "memory:b@/p", "memory:a@/p"),
+            "{edges:?}"
+        );
+        // A mistaken replace is undone.
+        let removed = call_in(
+            &mut session,
+            "set_link",
+            json!({"slug": "a", "other": "b", "label": "supersedes", "remove": true}),
+        );
+        assert_eq!(removed["removed"], 1, "{removed}");
+        assert!(memory_edges(&mut session).is_empty());
+        let b = call_in(&mut session, "memory", json!({"slug": "b"}));
+        assert!(
+            b["superseded_by"].as_array().is_none_or(|a| a.is_empty()),
+            "{b}"
+        );
+        let err = call(
+            &mut session,
+            "set_link",
+            &json!({"slug": "a", "other": "b", "label": "supersedes", "remove": true,
+                    "project": "/p"}),
+        )
+        .unwrap_err();
+        assert!(err.contains("there is no supersedes link"), "{err}");
+        // narrows: project -> global only; a conflict within one scope only.
+        call_in(
+            &mut session,
+            "set_link",
+            json!({"slug": "a", "other": "g", "label": "narrows"}),
+        );
+        assert!(has_edge(
+            &memory_edges(&mut session),
+            "narrows",
+            "memory:a@/p",
+            "memory:g"
+        ));
+        let err = call(
+            &mut session,
+            "set_link",
+            &json!({"slug": "g", "other": "a", "label": "narrows", "project": "/p"}),
+        )
+        .unwrap_err();
+        assert!(err.contains("narrows links a project memory"), "{err}");
+        let err = call(
+            &mut session,
+            "set_link",
+            &json!({"slug": "a", "other": "g", "label": "conflicts_with", "project": "/p"}),
+        )
+        .unwrap_err();
+        assert!(err.contains("do not conflict"), "{err}");
+        let err = call(
+            &mut session,
+            "set_link",
+            &json!({"slug": "a", "other": "a", "label": "relates_to", "project": "/p"}),
+        )
+        .unwrap_err();
+        assert!(err.contains("not itself"), "{err}");
+        // scope picks the global memory when a project one has the same slug.
+        remember_in(
+            &mut session,
+            json!({"slug": "a", "summary": "A global", "scope": "global"}),
+        );
+        call_in(
+            &mut session,
+            "set_link",
+            json!({"slug": "b", "other": "a", "other_scope": "global", "label": "relates_to"}),
+        );
+        assert!(has_edge(
+            &memory_edges(&mut session),
+            "relates_to",
+            "memory:b@/p",
+            "memory:a"
+        ));
+        let err = call(
+            &mut session,
+            "set_link",
+            &json!({"slug": "b", "other": "missing", "label": "relates_to", "project": "/p"}),
+        )
+        .unwrap_err();
+        assert!(
+            err.contains("no memory missing") && err.contains("nothing was linked"),
+            "{err}"
+        );
     }
 
     #[test]
