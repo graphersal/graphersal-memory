@@ -8,7 +8,8 @@
 // `node --test` (ui/tests/graph-model.test.mjs).
 //
 // The graph itself never writes: the buttons call the memory functions the other tabs call
-// (pin, settle, forget) with the same rules (an imported memory is never forgotten here).
+// (pin, settle, forget) with the same rules (an imported memory is never forgotten here), the
+// UI's `set_link` (add, change, turn around, remove a link between memories) and `move_memory`.
 
 import * as model from './model.js';
 
@@ -110,6 +111,8 @@ export function edgeRow(raw, byId) {
     to: b,
     from_scope: from ? from.data.scope : '',
     to_scope: to ? to.data.scope : '',
+    from_project: from ? from.data.project || '' : '',
+    to_project: to ? to.data.project || '' : '',
     at: raw.at || '',
     context: from && from.data.context !== undefined ? from.data.context : '',
     where: from && from.data.where ? from.data.where : '',
@@ -208,11 +211,72 @@ export function emptyExpandText(slug, answers) {
   return `No indexed session wrote "${slug}" and nothing is linked to it (a session is linked once it ended and was indexed; a memory written here in the UI has no session).`;
 }
 
+/** The links between memories the Graph tab adds, changes and removes (`set_link`). */
+export const EDITABLE_LINKS = Object.freeze(['relates_to', 'supersedes', 'narrows', 'conflicts_with']);
+
+/** The kinds of link the link editor offers, in plain words (a link reads "A <text> B"). */
+export const LINK_KINDS = Object.freeze([
+  { id: 'relates_to', text: 'relates to', help: 'on a related subject' },
+  { id: 'supersedes', text: 'replaces', help: 'a later decision: the other one is outdated' },
+  { id: 'narrows', text: 'narrows the global', help: 'a project rule within a global one' },
+  { id: 'conflicts_with', text: 'contradicts', help: 'an open conflict, decided later' },
+]);
+
+/** One end of a link: a memory row (or an edge's end) as `set_link` names it. */
+export function linkEnd(row) {
+  return { slug: row.slug, scope: row.scope, project: row.scope === 'project' ? (row.project || row.context || '') : '', context: row.context || '', where: row.where || '' };
+}
+
+/** An end of an edge card's row (`edgeRow`): `from` or `to`. */
+export function edgeEnd(row, side) {
+  const scope = row[`${side}_scope`];
+  const project = row[`${side}_project`] || '';
+  return { slug: row[side], scope, project: scope === 'project' ? project : '', context: row.context || '', where: '' };
+}
+
+/**
+ * Why a link from `a` to `b` cannot be made (null when it can): a memory and itself, memories of
+ * two projects, and the rules settle keeps (narrows: a project memory to a global one; a
+ * conflict within one scope). Without `label`: only what refuses every kind.
+ */
+export function linkRefusal(a, b, label = '') {
+  if (!a || !b) return 'Choose two memories.';
+  if (a.slug === b.slug && a.scope === b.scope && a.project === b.project) return 'A memory is not linked to itself.';
+  if (a.scope === 'project' && b.scope === 'project' && a.project !== b.project) {
+    return 'These memories belong to two projects: a link joins memories of one project, or a memory and a global one.';
+  }
+  if (label === 'narrows' && (a.scope !== 'project' || b.scope !== 'global')) return 'Only a project memory narrows a global one.';
+  if (label === 'conflicts_with' && a.scope !== b.scope) return 'A project memory and a global one do not conflict: the project\'s holds there (use narrows).';
+  return null;
+}
+
+/** The link editor's choices for `a` -> `b`: every kind with why it is not possible (or ''). */
+export function linkChoices(a, b) {
+  return LINK_KINDS.map((k) => ({ ...k, disabled: linkRefusal(a, b, k.id) || '' }));
+}
+
+/** A link in words: "a replaces b". */
+export function linkTitle(a, b, label) {
+  const kind = LINK_KINDS.find((k) => k.id === label);
+  return `${a.slug} ${kind ? kind.text : label} ${b.slug}`;
+}
+
+/**
+ * The arguments of `set_link` for `a` -> `b`: both ends with their scope (a slug may name a
+ * project memory and a global one), the project the call passes (a project end's, else the one
+ * looked at), `instead` (the kind it replaces, either way) and `remove`.
+ */
+export function linkArgs(a, b, label, { instead = '', remove = false } = {}) {
+  const project = a.scope === 'project' ? a.project : b.scope === 'project' ? b.project : (a.context === model.ALL ? '' : a.context || '');
+  return { slug: a.slug, scope: a.scope, other: b.slug, other_scope: b.scope, label, remove, instead, project };
+}
+
 /**
  * The buttons of a selected element's card (`api.graph` `card.actions`): a memory opens in the
- * Memory tab, pins or unpins, goes to Conflicts when it has one, and is forgotten (never an
- * imported one); an open conflict is settled as in the Conflicts tab. Sessions and facts have
- * none (read-only).
+ * Memory tab, pins or unpins, starts a link (then a click on the other memory), moves between
+ * its project and the global memory, goes to Conflicts when it has one, and is forgotten (never
+ * an imported one); a link between memories changes its kind, turns around (not narrows) or goes;
+ * an open conflict is settled as in the Conflicts tab. Sessions and facts have none (read-only).
  */
 export function cardActions(selection) {
   if (!selection) return [];
@@ -222,8 +286,18 @@ export function cardActions(selection) {
     out.push(row.pinned
       ? { id: 'unpin', text: 'Unpin' }
       : { id: 'pin', text: 'Pin', title: 'Load it at the start of every session' });
+    out.push({ id: 'link', text: 'Link to…', title: 'Then click the memory to link it to' });
+    out.push(row.scope === 'project'
+      ? { id: 'move', text: 'Make global', title: 'Every project sees it' }
+      : { id: 'move', text: 'Move to a project…', title: 'Only that project sees it' });
     if (row.has_conflict) out.push({ id: 'conflicts', text: 'Settle in Conflicts' });
     if (!row.imported) out.push({ id: 'forget', text: 'Forget', kind: 'danger' });
+    return out;
+  }
+  if (selection.kind === 'edge' && EDITABLE_LINKS.includes(selection.label) && selection.label !== 'conflicts_with') {
+    const out = [{ id: 'link-change', text: 'Change…' }];
+    if (selection.label !== 'narrows') out.push({ id: 'link-turn', text: 'Turn around' });
+    out.push({ id: 'link-remove', text: 'Remove link', kind: 'danger' });
     return out;
   }
   if (selection.kind === 'edge' && selection.label === 'conflicts_with') {
@@ -231,6 +305,7 @@ export function cardActions(selection) {
       { id: 'from-replaces', text: `${row.from} replaces ${row.to}` },
       { id: 'to-replaces', text: `${row.to} replaces ${row.from}` },
       { id: 'both', text: 'Both hold' },
+      { id: 'link-change', text: 'Change…' },
       { id: 'conflicts', text: 'Open Conflicts' },
     ];
   }
@@ -246,6 +321,8 @@ export function actionPlan(id, selection) {
   const row = (selection && selection.data) || {};
   if (selection && selection.label === 'memory') {
     if (id === 'open') return { navigate: ['memory', { slug: row.slug, project: row.context || '' }] };
+    if (id === 'link') return { dialog: 'link-from' };
+    if (id === 'move') return { dialog: 'move' };
     if (id === 'conflicts') return { navigate: ['conflicts', {}] };
     if (id === 'pin' || id === 'unpin') {
       return {
@@ -262,6 +339,26 @@ export function actionPlan(id, selection) {
         confirm: `Forget the memory "${row.slug}" (${row.where})? Agents will no longer find it; this cannot be undone here.`,
         done: `Forgot "${row.slug}".`,
       };
+    }
+    return null;
+  }
+  if (selection && selection.kind === 'edge' && EDITABLE_LINKS.includes(selection.label) && id.startsWith('link-')) {
+    const a = edgeEnd(row, 'from');
+    const b = edgeEnd(row, 'to');
+    if (id === 'link-change') return { dialog: 'link', a, b, label: selection.label, instead: selection.label };
+    if (id === 'link-remove') {
+      return {
+        call: 'set_link',
+        args: linkArgs(a, b, selection.label, { remove: true }),
+        confirm: `Remove the link "${row.title}"?`,
+        done: `Removed: ${row.title}.`,
+      };
+    }
+    if (id === 'link-turn') {
+      const turned = linkArgs(b, a, selection.label, { instead: selection.label });
+      const refused = linkRefusal(b, a, selection.label);
+      if (refused) return { refused };
+      return { call: 'set_link', args: turned, done: `Turned around: ${linkTitle(b, a, selection.label)}.` };
     }
     return null;
   }

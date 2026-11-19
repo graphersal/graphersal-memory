@@ -4,7 +4,7 @@
 // memories once), and the memory form with the check of the nearest memories after a save.
 // Plain words everywhere; no query language.
 
-import { reactive, ref, computed, h } from 'vue';
+import { reactive, ref, computed, watch, h } from 'vue';
 import * as model from './model.js';
 import { getProjects, getStatus, getUpdate } from './api-ui.js';
 
@@ -275,6 +275,80 @@ export const MemoryForm = {
         <button class="btn" type="button" :disabled="busy" @click="emit('cancel')">Cancel</button>
       </p>
     </template>
+  </div>`,
+};
+
+/**
+ * Moving a memory between its project and the global memory (`move_memory`): a project memory
+ * goes global; a global one into the project chosen (the selected one by default). The plan is
+ * read first (`dry_run`: the links that cannot hold there, the file an imported memory is
+ * detached from); nothing moves until Move is clicked. Emits `done` with `{slug, context}` (how
+ * to read the moved memory) or `cancel`.
+ */
+export const MoveDialog = {
+  props: { api: { type: Object, required: true }, row: { type: Object, required: true } },
+  emits: ['done', 'cancel'],
+  setup(props, { emit }) {
+    const target = ref(model.defaultMoveTarget(state.selection, state.projects));
+    const plan = ref(null);
+    const error = ref('');
+    const busy = ref(false);
+    let seq = 0;
+    const toGlobal = computed(() => props.row.scope === 'project');
+    const lines = computed(() => model.movePlanLines(plan.value));
+    async function check() {
+      const mine = ++seq;
+      plan.value = null;
+      error.value = '';
+      const args = model.moveArgs(props.row, target.value, true);
+      if (args.refused) { error.value = args.refused; return; }
+      busy.value = true;
+      try {
+        const answer = await one(props.api, 'move_memory', args);
+        if (mine === seq) plan.value = answer;
+      } catch (err) {
+        if (mine === seq) error.value = errorText(err);
+      } finally {
+        if (mine === seq) busy.value = false;
+      }
+    }
+    async function move() {
+      const args = model.moveArgs(props.row, target.value, false);
+      if (args.refused) { error.value = args.refused; return; }
+      busy.value = true;
+      try {
+        await one(props.api, 'move_memory', args);
+        props.api.toast('success', args.to === 'global'
+          ? `"${props.row.slug}" is global now: every project sees it.`
+          : `"${props.row.slug}" belongs to project ${model.projectName(args.project, state.projects)} now.`);
+        changed();
+        emit('done', { slug: props.row.slug, context: model.movedContext(args, state.selection) });
+      } catch (err) {
+        error.value = errorText(err);
+      } finally {
+        busy.value = false;
+      }
+    }
+    watch(target, check, { immediate: true });
+    return { target, plan, error, busy, lines, toGlobal, move, state, emit };
+  },
+  template: `
+  <div class="mem-form mem-move">
+    <h3>Move "{{ row.slug }}"</h3>
+    <p v-if="toGlobal">From {{ row.where }} to the global memory: every project sees it.</p>
+    <p v-else>
+      From the global memory into
+      <select v-model="target" aria-label="Project">
+        <option v-for="p in state.projects" :key="p.id" :value="p.id">project {{ p.name }}</option>
+      </select>: only that project sees it.
+    </p>
+    <p v-if="busy && !plan" class="muted">Checking…</p>
+    <ul v-if="lines.length" class="mem-problems-list"><li v-for="l in lines" :key="l">{{ l }}</li></ul>
+    <p v-if="error" class="mem-error" role="alert">{{ error }}</p>
+    <p class="mem-actions">
+      <button class="btn primary" type="button" :disabled="busy || !plan" @click="move">Move</button>
+      <button class="btn" type="button" :disabled="busy" @click="emit('cancel')">Cancel</button>
+    </p>
   </div>`,
 };
 

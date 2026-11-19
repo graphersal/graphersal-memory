@@ -291,3 +291,31 @@ test('an imported memory may be edited: the note says the edit is kept, an edite
   assert.equal(m.importNote(null), '');
   assert.ok(m.SOURCES.every((s) => !/read-only/.test(s.text)));
 });
+
+test('moving a memory: arguments, default target, plan lines, where it is read afterwards', () => {
+  const projects = [{ id: '/w/app', name: 'app' }, { id: '/w/lib', name: 'lib' }];
+  const local = m.memoryRow({ slug: 'tabs', scope: 'project', project: '/w/app' }, projects, '/w/app');
+  const global = m.memoryRow({ slug: 'g', scope: 'global' }, projects, m.ALL);
+  assert.equal(local.can_go_global, true);
+  assert.equal(local.can_go_project, false);
+  assert.equal(global.can_go_project, true);
+  assert.deepEqual(m.moveArgs(local, '', true), { slug: 'tabs', to: 'global', dry_run: true, project: '/w/app' });
+  assert.deepEqual(m.moveArgs(global, '/w/lib'), { slug: 'g', to: 'project', dry_run: false, project: '/w/lib' });
+  assert.match(m.moveArgs(global, '').refused, /Choose the project/);
+  assert.match(m.moveArgs(global, m.ALL).refused, /Choose the project/);
+  assert.equal(m.defaultMoveTarget('/w/lib', projects), '/w/lib');
+  assert.equal(m.defaultMoveTarget(m.ALL, projects), '/w/app');
+  assert.equal(m.defaultMoveTarget(m.GLOBAL, []), '');
+  const lines = m.movePlanLines({
+    links_kept: 1, detached_from: '/h/memory/tabs.md',
+    links_dropped: [{ label: 'narrows', other: 'g', why: 'only a project memory narrows a global one' }],
+  });
+  assert.equal(lines.length, 3);
+  assert.match(lines[0], /"narrows \/ narrowed by g" goes: only a project memory narrows a global one\./);
+  assert.equal(lines[1], '1 link stays.');
+  assert.match(lines[2], /imported from \/h\/memory\/tabs\.md: it is detached/);
+  assert.deepEqual(m.movePlanLines(null), []);
+  assert.equal(m.movedContext({ to: 'project', project: '/w/lib' }, m.ALL), '/w/lib');
+  assert.equal(m.movedContext({ to: 'global', project: '/w/app' }, m.ALL), m.GLOBAL);
+  assert.equal(m.movedContext({ to: 'global', project: '/w/app' }, '/w/app'), '/w/app');
+});

@@ -459,6 +459,38 @@ fn reads_change_nothing_and_a_round_trip_writes_through_the_memory_functions() {
     assert_eq!(forgotten[0]["removed"], true, "{forgotten}");
     let gone = env.query("memory", json!({"slug": "use-npm", "project": p}));
     assert!(gone[0]["error"].is_string(), "{gone}");
+    // A link between two memories, then one of them made global and back.
+    env.query(
+        "set_link",
+        json!({"slug": "small-commits", "other": "use-pnpm", "label": "relates_to", "project": p}),
+    );
+    let linked = env.query("memory", json!({"slug": "small-commits", "project": p}));
+    assert_eq!(linked[0]["links"], json!(["use-pnpm"]), "{linked}");
+    let plan = env.query(
+        "move_memory",
+        json!({"slug": "small-commits", "to": "global", "dry_run": true, "project": p}),
+    );
+    assert_eq!(plan[0]["links_kept"], 1, "{plan}");
+    env.query(
+        "move_memory",
+        json!({"slug": "small-commits", "to": "global", "project": p}),
+    );
+    let global = env.query("memory", json!({"slug": "small-commits", "project": ""}));
+    assert_eq!(global[0]["scope"], "global", "{global}");
+    assert_eq!(global[0]["links"], json!(["use-pnpm"]), "{global}");
+    env.query(
+        "move_memory",
+        json!({"slug": "small-commits", "to": "project", "project": p}),
+    );
+    let back = env.query("memory", json!({"slug": "small-commits", "project": p}));
+    assert_eq!(back[0]["scope"], "project", "{back}");
+    env.query(
+        "set_link",
+        json!({"slug": "small-commits", "other": "use-pnpm", "label": "relates_to",
+               "remove": true, "project": p}),
+    );
+    let unlinked = env.query("memory", json!({"slug": "small-commits", "project": p}));
+    assert_eq!(unlinked[0]["links"], json!([]), "{unlinked}");
 }
 
 #[test]

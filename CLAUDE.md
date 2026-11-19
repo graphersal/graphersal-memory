@@ -476,7 +476,9 @@ Unit tests that need more than one module's helpers sit beside their module as
     `fact` and the Graph tab's edge cards, the `graph` key (styles per label, classes per kind /
     always loaded / imported / superseded, legend: the engine's `api.graph`, EXPERIMENTAL);
     `graph-model.js` the Graph tab's pure logic (graph data of `memory_graph` /
-    `memory_neighbours`, classes, card buttons and their writes; `ui/tests/graph-model.test.mjs`);
+    `memory_neighbours`, classes, card buttons and their writes, the link editor's rules
+    `linkRefusal`/`linkChoices`/`linkArgs`; `ui/tests/graph-model.test.mjs`); `graph.js` its
+    "Link to…" two-click mode and `LinkDialog`; `shared.js` `MoveDialog` (Memory and Graph tabs);
     `boot.js` takes the token from `#token=` into sessionStorage, hands it to the engine as
     `window.GRAPHERSAL_ENGINE = {headers: {Authorization}}` (the playground's host hook; never a
     `window.fetch` wrapper; `api-ui.js` sends the same headers to `/api/ui/*`) and sends the
@@ -537,7 +539,11 @@ Unit tests that need more than one module's helpers sit beside their module as
     `queries.json` (name, description, parameters of each memory function) and one
     `<name>.rhai` body per function (`pin` sets `pinned`/`order`), `ui.json` the browser UI's
     functions (`UI_FUNCTIONS`: `overview`, `memory_list`, `set_order`, `session_list`,
-    `memory_graph`, `memory_neighbours` (the Graph tab); no tools of
+    `memory_graph`, `memory_neighbours` (the Graph tab), `move_memory` (a memory between its
+    project and the global memory: re-written under its new id with the links that hold there,
+    `dry_run`; an imported one detached, `edited_from`, and `remember` keeps it when its file
+    changes) and `set_link` (add/remove/`instead` a relates_to, supersedes, narrows or
+    conflicts_with link with settle's rules); no tools of
     any MCP server, `ui_policy` adds their effects) (folder `memory`, `meta` `{"origin": "product", "catalog":
     <fingerprint>}`); `apply` writes it to a store whose product queries carry another
     fingerprint; `use_policy` builds the `use` access policy from the functions' inferred effects;
@@ -592,7 +598,8 @@ Unit tests that need more than one module's helpers sit beside their module as
   - `tests/ui_tests.rs`: the real binary's `ui --no-browser --port 0` and its daemon on temporary
     directories over plain HTTP (std `TcpStream`): token 401, Host/Origin 403, no CORS headers,
     GETs leave the commit position unchanged, the relay refuses internal functions, a round trip
-    create -> list -> edit -> pin -> set_order -> preview -> budget -> settle -> forget, imported
+    create -> list -> edit -> pin -> set_order -> preview -> budget -> settle -> forget ->
+    set_link -> move_memory and back, imported
     memories refuse a forget and take an edit (`edited_from`), the launch file (0600, gone at the first heartbeat), the heartbeat exit with
     the daemon kept alive meanwhile, `/api/...` answered after a daemon restart.
   - `tests/bench_tests.rs`: the real binary's `bench` with a fake `claude` on `PATH` that records
@@ -654,7 +661,7 @@ Unit tests that need more than one module's helpers sit beside their module as
   store gets the new catalog at its next start. Test a body change with the round trips in
   `src/runtime/mcp_tests.rs`; descriptions stay short (they are paid on every agent turn).
 - `docs/`: the user-facing documentation (why, how it works, A/B method, privacy, harnesses,
-  install, roadmap, the Cursor, CodeWhale and DeepSeek Harness live checks) and `docs/adding-a-harness.md` (the checklist for a
+  install, the command cheat sheet `command_cheatsheet.md`, roadmap, the Cursor, CodeWhale and DeepSeek Harness live checks) and `docs/adding-a-harness.md` (the checklist for a
   new harness); `docs/images/`: the README's screenshots (a demo
   project with invented memories, light and dark).
 

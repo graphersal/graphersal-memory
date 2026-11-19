@@ -174,7 +174,8 @@ The marked block (and the rules files) tells the agent how to use the memory too
 memory language to use; it holds none of your memories, which reach the agent through the tools
 and the start context. JSON files are edited in place, so the rest of each file keeps its bytes.
 Exactly what is written, with captured runs of the wizard: [docs/harnesses.md](docs/harnesses.md)
-and [docs/install.md](docs/install.md).
+and [docs/install.md](docs/install.md). Every command on one page:
+[docs/command_cheatsheet.md](docs/command_cheatsheet.md).
 
 ### `uninstall`
 
@@ -198,8 +199,9 @@ byte as it was. Your memories stay in the data directory unless you pass `--purg
 graphersal-memory ui
 ```
 
-Opens your memory in the browser: an overview, the memories (search, create, edit, pin, forget),
-a graph of the memories and the decisions between them, what every session starts with (order,
+Opens your memory in the browser: an overview, the memories (search, create, edit, pin, move
+between a project and the global memory, forget), a graph of the memories and the decisions
+between them (links added, changed and removed there), what every session starts with (order,
 budget and a literal preview), conflicts, and past sessions. It listens on `127.0.0.1` only, with
 a token per run, and exits on Ctrl+C or 15 minutes after its last tab closed (`--no-browser`,
 `--port`). The page loads its libraries (Vue and others) from public CDNs, so it needs internet;
