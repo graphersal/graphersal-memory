@@ -150,13 +150,17 @@ pub fn profile_with(
     })
 }
 
-/// The project of a session started in `cwd`: `flag` when given, else the root of the git
-/// repository `cwd` is in (the nearest directory with a `.git` entry), else `cwd` itself.
-/// Paths are made absolute and canonical where possible.
+/// The project of a session started in `cwd`: `flag` when given, else the scratch folder a
+/// harness runs sessions without a project folder in (`crate::harnesses::scratch_root`: all
+/// of them one project), else the root of the git repository `cwd` is in (the nearest
+/// directory with a `.git` entry), else `cwd` itself. Paths are made absolute and canonical
+/// where possible.
 pub fn project_key(flag: Option<&Path>, cwd: &Path) -> String {
     let start = canonical(flag.unwrap_or(cwd));
     let root = if flag.is_some() {
         start
+    } else if let Some(scratch) = crate::harnesses::scratch_root(&start) {
+        scratch
     } else {
         start
             .ancestors()
@@ -779,6 +783,39 @@ mod tests {
         let flagged = project_key(Some(&nested), &dir);
         assert_eq!(flagged, canonical(&nested).display().to_string());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_desktop_apps_scratch_sessions_are_one_project() {
+        let home = crate::runtime::mcp_tests::TempDir::new("claude-desktop");
+        let scratch = home
+            .path()
+            .join("Library")
+            .join("Application Support")
+            .join("Claude")
+            .join("scratch-workspaces");
+        let org = scratch.join("account").join("org");
+        let (one, two) = (
+            org.join("scratch-2026-10-03-a"),
+            org.join("scratch-2026-10-04-b"),
+        );
+        std::fs::create_dir_all(&one).unwrap();
+        std::fs::create_dir_all(&two).unwrap();
+        let root = canonical(&scratch).display().to_string();
+        assert_eq!(project_key(None, &one), root);
+        assert_eq!(project_key(None, &two), root);
+        // A folder the user chose in the app is a project like any other.
+        let repo = home.path().join("work").join("repo");
+        std::fs::create_dir_all(repo.join(".git")).unwrap();
+        assert_eq!(
+            project_key(None, &repo),
+            canonical(&repo).display().to_string()
+        );
+        // The flag names the project as it is.
+        assert_eq!(
+            project_key(Some(&one), &one),
+            canonical(&one).display().to_string()
+        );
     }
 
     #[test]

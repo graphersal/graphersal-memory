@@ -267,6 +267,31 @@ Code. On Windows, npm installs `claude` as `claude.cmd`; graphersal-memory finds
 `PATH` and `PATHEXT` and keeps line breaks out of its arguments (the prompts go on stdin, the
 context in a file). See [Measuring it](ab-testing.md) for the method.
 
+### In the Claude desktop app
+
+The desktop app's Code tab runs the same Claude Code with the same files: `~/.claude.json`,
+`~/.claude/settings.json`, `~/.claude/CLAUDE.md` and the transcripts under `~/.claude/projects/`.
+So one `install --harness claude-code` covers the terminal and the app, and the app's sessions
+are indexed like the terminal's. Two things differ (seen on macOS with the app's Claude Code
+2.1.326; the Windows app is not checked yet):
+
+- **Its own `claude`.** The app brings its program,
+  `~/Library/Application Support/Claude/claude-code/<version>/<build>/claude.app/Contents/MacOS/claude`,
+  and a user of the app may have no `claude` on `PATH`. `install` counts Claude Code as found
+  when only the app's is there. The summaries run a bare `claude` from `~/.local/bin`, the old
+  local install or the app's newest when `PATH` has none (a daemon started by the app has the
+  app's short `PATH`), and `doctor` accepts it. `bench` still needs `claude` on `PATH`.
+- **Chats without a folder.** A session started without choosing a folder runs in a scratch
+  folder of its own, `.../Claude/scratch-workspaces/<account>/<organization>/scratch-<date>-<id>`.
+  All of them are one project, the `scratch-workspaces` folder, shown as "Claude desktop
+  scratch" in the browser UI, so what one such chat remembers is there for the next. A folder
+  you choose in the app is a project like any other. Scratch chats recorded before this keep
+  the projects they got, one per chat; `graphersal-memory projects merge <old> <new>` joins
+  them.
+
+The app's Cowork sessions run in a virtual machine without graphersal-memory: they are not
+supported. The checklist for a live check is [claude-desktop-live-check.md](claude-desktop-live-check.md).
+
 ## opencode
 
 Both release lines are supported: opencode 1.x (verified against the source of v1.19.5,
