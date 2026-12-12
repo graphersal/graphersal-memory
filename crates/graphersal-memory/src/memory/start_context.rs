@@ -200,6 +200,21 @@ pub fn conflicts(value: &Value) -> (Vec<Conflict>, usize) {
     (open, unchecked)
 }
 
+/// The slugs of the memories whose scope disagrees with their id, of the catalog function
+/// `open_conflicts` (none from an older daemon).
+pub fn scope_mismatch(value: &Value) -> Vec<String> {
+    value["scope_mismatch"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect()
+}
+
+/// How many slugs the `doctor` line names.
+const MISMATCH_NAMED: usize = 5;
+
 /// The group of a memory in the selection order: pinned 0, feedback 1, user 2, the rest 3.
 fn rank(entry: &Entry) -> u8 {
     if entry.pinned {
@@ -252,6 +267,9 @@ pub struct StartContext {
     /// The check against instruction files is off: the store has no embedding model
     /// (`crate::runtime::catalog::instruction_check`).
     pub rules_off: bool,
+    /// Memories whose scope disagrees with their id (a project id without a `project`
+    /// property or the other way round): `memory(slug)` cannot read them.
+    pub scope_mismatch: Vec<String>,
 }
 
 impl StartContext {
@@ -304,6 +322,27 @@ impl StartContext {
                  (your agent: conflicts())",
                 self.unchecked,
                 if self.unchecked == 1 { "y" } else { "ies" }
+            ));
+        }
+        if !self.scope_mismatch.is_empty() {
+            let n = self.scope_mismatch.len();
+            let named: Vec<&str> = self
+                .scope_mismatch
+                .iter()
+                .take(MISMATCH_NAMED)
+                .map(String::as_str)
+                .collect();
+            lines.push(format!(
+                "memory scope: {n} memor{} listed but not readable by slug (the scope in the id \
+                 and in the properties disagree): {}{}; this is not expected, please report it \
+                 with `graphersal-memory --version`",
+                if n == 1 { "y is" } else { "ies are" },
+                named.join(", "),
+                if n > named.len() {
+                    format!(", and {} more", n - named.len())
+                } else {
+                    String::new()
+                }
             ));
         }
         if self.rules_off {
@@ -375,7 +414,8 @@ impl StartContext {
                            "conflicts": self.conflicts, "unchecked": self.unchecked,
                            "rule_conflicts": self.rule_conflicts,
                            "rules_unchecked": self.rules_unchecked,
-                           "rules_off": self.rules_off})
+                           "rules_off": self.rules_off,
+                           "scope_mismatch": self.scope_mismatch})
     }
 
     /// The daemon's answer read back (`None` when it is not one).
@@ -410,6 +450,7 @@ impl StartContext {
                 .unwrap_or_default(),
             rules_unchecked: count("rules_unchecked").unwrap_or(0),
             rules_off: value["rules_off"] == Value::Bool(true),
+            scope_mismatch: scope_mismatch(value),
         })
     }
 }
@@ -704,6 +745,7 @@ pub fn render_all(
             rule_conflicts: rule_lines,
             rules_unchecked,
             rules_off: false,
+            scope_mismatch: Vec::new(),
         };
     }
     let conflict_text = conflicts_text(&conflicts, unchecked, &rules, rules_unchecked);
@@ -740,6 +782,7 @@ pub fn render_all(
         rule_conflicts: rule_lines,
         rules_unchecked,
         rules_off: false,
+        scope_mismatch: Vec::new(),
     }
 }
 

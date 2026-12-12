@@ -14,6 +14,14 @@ fn open_conflicts(project) {
     let open = g.v().has_label("memory").filter(visible).out_e("conflicts_with").filter(__.in_v().filter(visible))
         .project("a", "b").by(__.out_v().map(side)).by(__.in_v().map(side)).to_list();
     let unchecked = g.v().has_label("memory").filter(visible).has("unchecked", true).count().next();
+    // Memories whose scope disagrees with their id: a project memory's id ends with @<project>
+    // and it has a `project` property, a global one has neither. `memory`, `forget`, `pin` and
+    // `settle` look a memory up by its id, `memories` and the start context list it by its
+    // property, so such a memory is listed but cannot be read. Not expected: doctor reports it.
+    let scope_mismatch = [];
+    for r in g.v().has_label("memory").filter(visible).project("id", "p", "slug").by(T.id).by(__.values("project").fold()).by("name").to_list() {
+        if r.id.contains("@") != (r.p.len() > 0) { scope_mismatch.push(r.slug); }
+    }
     // Memories against lines of the harness's instruction files: the open conflicts (the
     // memory's side, and the line) and how many candidates wait for their check.
     // Only with an embedding model (the schema's meta.instruction_check): without one the check
@@ -21,7 +29,7 @@ fn open_conflicts(project) {
     let schema = g.get_schema();
     let check = type_of(schema) == "map" && type_of(schema.meta) == "map" && schema.meta.instruction_check == true;
     if !check {
-        return #{open: open, unchecked: unchecked, rules_open: [], rules_unchecked: 0, rules_off: true};
+        return #{open: open, unchecked: unchecked, scope_mismatch: scope_mismatch, rules_open: [], rules_unchecked: 0, rules_off: true};
     }
     let current = __.in_v().filter(visible).not(__.in_("supersedes").has_label("memory").filter(visible));
     let rules_open = g.v().has_label("instruction").filter(visible).out_e("compared_with").has("decision", "conflict")
@@ -29,5 +37,5 @@ fn open_conflicts(project) {
         .by(__.in_v().map(side)).by(__.out_v().values("file")).by(__.out_v().values("line")).by(__.out_v().values("text")).to_list();
     let rules_unchecked = g.v().has_label("instruction").filter(visible).out_e("compared_with").has("decision", "unchecked")
         .filter(current).count().next();
-    #{open: open, unchecked: unchecked, rules_open: rules_open, rules_unchecked: rules_unchecked}
+    #{open: open, unchecked: unchecked, scope_mismatch: scope_mismatch, rules_open: rules_open, rules_unchecked: rules_unchecked}
 }
