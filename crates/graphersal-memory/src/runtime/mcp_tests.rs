@@ -834,6 +834,68 @@ fn start_context_of(
 }
 
 #[test]
+fn a_memory_whose_scope_and_id_disagree_is_reported_not_hidden() {
+    let data = TempDir::new("scope-mismatch");
+    let mut client = Client::start(data.path(), ProfileKind::Use, "/work/a");
+    remember_kind(&mut client, "kept-scope", "feedback", "project", json!({}));
+    remember_kind(&mut client, "lost-scope", "feedback", "project", json!({}));
+    remember_kind(&mut client, "global-rule", "feedback", "global", json!({}));
+    client.close();
+    let clean = start_context_of(data.path(), "/work/a", 8000);
+    assert!(
+        clean.scope_mismatch.is_empty(),
+        "{:?}",
+        clean.scope_mismatch
+    );
+    assert!(
+        !clean
+            .conflict_lines()
+            .iter()
+            .any(|l| l.contains("memory scope")),
+        "{:?}",
+        clean.conflict_lines()
+    );
+
+    // The project property of one project memory is gone, its id still names the project.
+    let mut develop = Client::start(data.path(), ProfileKind::Develop, "/work/a");
+    develop.ok(
+        "query",
+        json!({"script": "g.v().has_label(\"memory\").has(\"name\", \"lost-scope\").properties(\"project\").drop().iterate();"}),
+    );
+    develop.close();
+
+    let context = start_context_of(data.path(), "/work/a", 8000);
+    assert_eq!(context.scope_mismatch, vec!["lost-scope".to_string()]);
+    let lines = context.conflict_lines();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("memory scope: 1 memory is listed")
+                && line.contains("lost-scope")
+                && !line.contains("kept-scope")),
+        "{lines:?}"
+    );
+    // The daemon's answer carries it to doctor.
+    let back = crate::memory::start_context::StartContext::from_json(&context.to_json()).unwrap();
+    assert_eq!(back.scope_mismatch, context.scope_mismatch);
+
+    // The symptom the check is about, seen from another project: with no `project` property
+    // the memory is listed as a global one, but its id names /work/a, so `memory` (which looks
+    // for `memory:<slug>@<this project>`, then `memory:<slug>`) cannot read it.
+    let mut other = Client::start(data.path(), ProfileKind::Use, "/work/b");
+    let listed = other.ok("memories", json!({}));
+    assert!(listed.contains("lost-scope"), "{listed}");
+    let read = other.ok("memory", json!({"slug": "lost-scope"}));
+    assert!(read.contains("no memory lost-scope"), "{read}");
+    other.close();
+    // From /work/a its id is found, and the memory a sound project memory reads fine.
+    let mut client = Client::start(data.path(), ProfileKind::Use, "/work/a");
+    let fine = client.ok("memory", json!({"slug": "kept-scope"}));
+    assert!(fine.contains("Body of kept-scope."), "{fine}");
+    client.close();
+}
+
+#[test]
 fn pin_and_remember_set_pinned_and_a_replace_keeps_it() {
     let data = TempDir::new("pin");
     let mut client = Client::start(data.path(), ProfileKind::Use, "/work/a");

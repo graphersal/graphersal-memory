@@ -465,6 +465,7 @@ impl StoreRuntime {
             budget,
         );
         context.rules_off = crate::memory::start_context::rules_off(&open);
+        context.scope_mismatch = crate::memory::start_context::scope_mismatch(&open);
         Ok(context)
     }
 
