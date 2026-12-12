@@ -14,7 +14,7 @@ in `README.md` and `docs/`, and what is done and planned is in `docs/roadmap.md`
 
 - `harnesses/`: the `Harness` trait and its capabilities (`agent.rs`), the registry (`mod.rs`),
   headless runs (`headless.rs`), one module per harness (`claude_code`, `codex`, `codewhale`,
-  `cursor`, `dsh`, `opencode`) and the conformance suite;
+  `cursor`, `dsh`, `opencode`, `qwen`) and the conformance suite;
 - `install/`: install, uninstall, status and doctor (`mod.rs`, the shared wizard and loops),
   the wizard's console, the memory language, Windows shells, the JSON, TOML and YAML editors, other
   memory (`coexist`), the embedding models and their download, `upgrade`;
@@ -41,13 +41,13 @@ Unit tests that need more than one module's helpers sit beside their module as
     the `stop` control request, marker left; `daemon restart`: the `restart` control request, no
     marker, then a new daemon; both wait until the old process is gone, `daemon_action`), `install`,
     `uninstall`, `status`, `doctor`, `import`, `summaries`, `bench`, `export --to-files`, `projects`, `start-context` and the
-    hidden `hook` work on Claude Code, opencode, Codex, Cursor, CodeWhale and DeepSeek Harness (no hooks: `hook --harness codewhale|dsh` does nothing; summaries and bench refuse `dsh`) (`Setup` from the environment, with the model download
+    hidden `hook` work on Claude Code, opencode, Codex, Cursor, CodeWhale, DeepSeek Harness and Qwen Code (no hooks: `hook --harness codewhale|dsh` does nothing; summaries and bench refuse `dsh`) (`Setup` from the environment, with the model download
     `Source`; `bench_options` for `bench`; `DaemonSource` reads the memories for the export);
     `ui` runs the browser UI (`crate::ui`); `upgrade` runs `crate::install::update::run`; `export` without `--to-files` says it is planned and exits with code 2
     (`--harness codex` and `--harness cursor` work wherever `claude-code` and `opencode` do;
     a Claude Code hook whose input is Cursor's, `cursor_version`, does nothing); the
     wizard is interactive when stdin and stdout are terminals;
-  - `src/harnesses/agent.rs`: the harness abstraction (`Kind` = claude-code | opencode | codex | cursor | codewhale | dsh, with
+  - `src/harnesses/agent.rs`: the harness abstraction (`Kind` = claude-code | opencode | codex | cursor | codewhale | dsh | qwen, with
     its id, display and program names, `dir_names` and `cli_help` (its hand-written line of
     `--harness`'s possible values; `cli::Harness` = `One(Kind) | All`, its values from
     `Kind::ALL`); the `Harness` trait: its program
@@ -190,6 +190,39 @@ Unit tests that need more than one module's helpers sit beside their module as
     `disable_edit` is always `None`: reported with `off_by_hand` steps, never switched off);
     known limit: the MCP child runs in dsh's launch directory and serves every session of that
     process, so in web/desktop/acp the project is the launch directory's;
+  - `src/harnesses/qwen.rs` + `src/harnesses/qwen/`: Qwen Code (`qwen`, `@qwen-code/qwen-code`; preview, built from a
+    live run of 0.29.10 on macOS with LM Studio's `openai/gpt-oss-20b` in an isolated `QWEN_HOME`
+    and from the bundle's source; the module docs say how each fact was seen,
+    `docs/qwen-live-check.md` is the checklist of what is open; its docs and its binary
+    disagree, the binary wins): `QwenPaths` (`$QWEN_HOME` (blank = unset, `~` expanded, a
+    relative one ignored) else `~/.qwen`: `settings.json` (JSONC), `.env`, `QWEN.md`, `projects/`,
+    the export directory), `Qwen` (the `Agent`; its MCP entry `{command, args, env:
+    {GRAPHERSAL_MEMORY_HARNESS: qwen}, alwaysLoadTools: true}`: Qwen Code defers MCP tools behind
+    `tool_search`/`tool_call` unless the entry says that; the tools are `mcp__graphersal-memory__<fn>`),
+    `start_context` (none with our SessionStart hook, else short), `OwnMemory` (the key
+    `memory.enableManagedAutoMemory`, default on, answered "off" without questions; each run
+    starts an extractor model call while it is on), `find_program` (`PATH`, npm's global
+    directories), the headless run (`exec_args`: `-p <stub> -o json --chat-recording=false
+    --approval-mode plan`, the prompt on stdin; `sandbox_settings`/`build_sandbox`: a `QWEN_HOME`
+    of its own with the user's `security`, `model`, `modelProviders`, `env`, `proxy`, a copy of
+    `.env` and `oauth_creds.json`, no MCP servers, hooks or memory; NOT `--bare`, which reads
+    neither settings nor `.env`; `normalize_exec_output` of the JSON array of events: tokens, no
+    cost, $0 only when the command names a local `--openai-base-url`, `is_local_url`), `NO_BENCH`;
+    `qwen/install.rs` the plan/removal/inspect/status/doctor (one text edit of `settings.json`:
+    `mcpServers`, the hook groups, `memory.enableManagedAutoMemory` with `AUTO_MEMORY_RECORD`;
+    the rule block in `QWEN.md`; `doctor`: hooks off, `mcp.allowed`/`mcp.excluded`, a second
+    registration in the project's `.qwen/settings.json`; uninstall works on Qwen Code's own
+    rewrite of the file, which adds `"$version"`); `qwen/hook.rs` (`run_qwen_with_context`: the
+    input's `transcript_path` queued active/ended, plain stdout = start line + start context of
+    the input's `cwd`; SessionEnd does not fire in `qwen -p`); `qwen/sessions.rs` the reader of
+    `projects/<cwd as ->/chats/<id>.jsonl` (the active branch of the `parentUuid` tree from the
+    last conversation record, `real_user` turns, thoughts left out, the bridge `tool_call`'s inner
+    tool for `memory_writes`, `edit`/`write_file` files, `chat_compression`, the title from
+    `<id>.title.json`; sub-agents left out; unit = the file, `scan` of `*/chats/*.jsonl`);
+    `qwen/other.rs` its `OtherMemory` (`mcpServers` of the user and project settings files,
+    removed and kept in the record to switch off; its own memory reported, not imported;
+    `QWEN.md` and `AGENTS.md` of its home and the project); `qwen/qwen_tests.rs` the install tests
+    on temporary homes;
   - `src/install/tomledit.rs`: minimal-change TOML edits (parse with the `toml` crate, write as text: a
     fingerprinted managed block inserted before the first table, `remove_table` for our tables
     whose markers were lost, `set_bool` in place, `set_table_bool`/`remove_table_key` for another
@@ -328,7 +361,7 @@ Unit tests that need more than one module's helpers sit beside their module as
     (`ServerSource`), `built_in` (`notable`), `plugins`, `instruction_files` (collected user
     level first, then the project's, in the registry's order), `disable_edit`, `off_by_hand`;
     in `<harness>/other.rs`, Claude Code's at the end of `coexist.rs` until its module), the
-    shared `remove_entry`/`flag_entry`, `disable_edit`/`restore_edit` (Claude Code and Cursor:
+    shared `remove_entry`/`flag_entry`, `disable_edit`/`restore_edit` (Claude Code, Cursor and Qwen Code:
     entry removed and kept in the record `OFF_RECORD`; opencode `enabled`/`disabled`; Codex
     `enabled = false`; CodeWhale `"disabled": true`; dsh none, by hand only),
     `status_lines`/`doctor_findings` (notes, never problems or ACTION NEEDED);
@@ -372,7 +405,7 @@ Unit tests that need more than one module's helpers sit beside their module as
   - `src/memory/sessions.rs`: the session indexing per harness (`Request.harness`; the daemon keeps one
     pending request per harness): `units` (Claude Code: `scan`, top-level `*.jsonl` only;
     opencode: its database; Codex: its rollouts; Cursor: the transcripts in its registry;
-    CodeWhale and dsh: their session files),
+    CodeWhale and dsh: their session files; Qwen Code: `projects/*/chats/*.jsonl`),
     finished = unchanged for `IDLE` (30 min) or `ended`, state
     `<data dir>/sessions/<harness>.json`,
     `Writer` (the daemon: the project's store; tests: `tests::Direct`), `run` (index in batches of
@@ -666,7 +699,7 @@ Unit tests that need more than one module's helpers sit beside their module as
   store gets the new catalog at its next start. Test a body change with the round trips in
   `src/runtime/mcp_tests.rs`; descriptions stay short (they are paid on every agent turn).
 - `docs/`: the user-facing documentation (why, how it works, A/B method, privacy, harnesses,
-  install, the command cheat sheet `command_cheatsheet.md`, roadmap, the Cursor, CodeWhale, DeepSeek Harness and Claude desktop app live checks) and `docs/adding-a-harness.md` (the checklist for a
+  install, the command cheat sheet `command_cheatsheet.md`, roadmap, the Cursor, CodeWhale, DeepSeek Harness, Qwen Code and Claude desktop app live checks) and `docs/adding-a-harness.md` (the checklist for a
   new harness); `docs/images/`: the README's screenshots (a demo
   project with invented memories, light and dark).
 

@@ -160,3 +160,19 @@ graph's version goes beside them), switches the harness's own auto-memory back t
 removes what `install` added to your harness configuration (`--no-export` skips the export).
 `graphersal-memory uninstall --purge` also deletes the data directory, which holds your graph
 memory (it asks first). `install` reads your memory files but never changes or deletes them.
+
+## Qwen Code (`qwen`)
+
+Qwen Code (a preview harness of graphersal-memory) sends your conversation, including what our
+memory tools return and the start context of the SessionStart hook, to the model provider you
+configured (Qwen OAuth, an OpenAI-compatible endpoint, a local server). graphersal-memory adds
+no network access of its own for it. Two things to know, as of 0.29.10 (not checked beyond the
+live run described in [qwen-live-check.md](qwen-live-check.md)):
+
+- **Its own memory writes a second model call after every run** (the managed auto-memory
+  extractor, which also reads your conversation) while `memory.enableManagedAutoMemory` is on.
+  Install switches it off by default and uninstall switches it on again.
+- **The summaries** run `qwen -p` in a sandbox home (your model settings and `.env` and, with a
+  Qwen OAuth login, `oauth_creds.json`, copied, never changed) only after you switched summaries
+  on: each finished session is sent once to the model Qwen Code is configured for, never tool
+  output. Qwen Code's own telemetry is opt-in according to its documentation (not checked).

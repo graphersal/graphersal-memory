@@ -3,8 +3,8 @@
 **Local graph memory for AI coding agents: your agent's rules, decisions and past sessions in a
 graph on your machine, searched through MCP instead of loaded on every turn.**
 
-Works with Claude Code, opencode, OpenAI Codex CLI, Cursor, CodeWhale (preview) and DeepSeek
-Harness (`dsh`, preview). One binary, no account, no telemetry. Version 0.3.0 is an early release, and honest about its limits
+Works with Claude Code, opencode, OpenAI Codex CLI, Cursor, CodeWhale (preview), DeepSeek
+Harness (`dsh`, preview) and Qwen Code (`qwen`, preview). One binary, no account, no telemetry. Version 0.3.0 is an early release, and honest about its limits
 ([status](#status)).
 
 <picture>
@@ -169,6 +169,7 @@ What it writes, per harness (only these entries; each file is backed up first):
 | Cursor | MCP server in `~/.cursor/mcp.json`; `~/.cursor/rules/graphersal-memory.mdc`; two hooks in `~/.cursor/hooks.json` |
 | CodeWhale (preview) | MCP servers in `~/.codewhale/mcp.json`; the memory tools in `[tools] always_load` of `~/.codewhale/config.toml`; a marked block in `~/.codewhale/AGENTS.md`; no hooks |
 | DeepSeek Harness (`dsh`, preview) | MCP servers in one marked block of `~/.dsh/cordis.patch.yml` (the layer every profile reads); a marked block in `~/.dsh/AGENTS.md`; no hooks |
+| Qwen Code (`qwen`, preview) | MCP server in `~/.qwen/settings.json` (`$QWEN_HOME`), with its two hooks and `memory.enableManagedAutoMemory`; a marked block in `~/.qwen/QWEN.md` |
 
 The marked block (and the rules files) tells the agent how to use the memory tools and which
 memory language to use; it holds none of your memories, which reach the agent through the tools
@@ -186,8 +187,8 @@ graphersal-memory uninstall --purge    # and delete the memory data too (asks fi
 
 `uninstall` first writes every memory back as files: for Claude Code into its memory files
 (`MEMORY.md` and one file per memory; the global ones into
-`~/.claude/rules/graphersal-memory-global.md`), for opencode, Codex, Cursor, CodeWhale and
-DeepSeek Harness, which have no file memory, as Markdown under `~/graphersal-memory-export/<harness>/`. A file you changed is kept and
+`~/.claude/rules/graphersal-memory-global.md`), for opencode, Codex, Cursor, CodeWhale,
+DeepSeek Harness and Qwen Code, which have no file memory, as Markdown under `~/graphersal-memory-export/<harness>/`. A file you changed is kept and
 the graph's version goes beside it. Then it removes exactly what `install` added and puts the
 harness's own memory switch back. A file nobody touched since install gets its original bytes
 back; the test suite checks that install followed by uninstall leaves the configuration byte for
@@ -272,6 +273,7 @@ Details, including exactly what summaries and `bench` send: [docs/privacy.md](do
 | Cursor | yes | yes (the transcripts its hooks report) | no |
 | CodeWhale (preview) | yes | yes | summaries through `codewhale exec`; `bench` planned |
 | DeepSeek Harness (`dsh`, preview) | yes | yes | no |
+| Qwen Code (`qwen`, preview) | yes | yes | summaries through `qwen -p`; `bench` planned |
 
 Any combination can be installed at once; they share one store and one daemon. An MCP client
 without hooks can still use the server: it imports the project's memory files and queues the
@@ -305,6 +307,14 @@ Known limits of 0.3.0:
   DeepSeek API requests unless you switch it off in its home layer
   ([docs/privacy.md](docs/privacy.md#deepseek-harness-dsh)):
   [docs/dsh-live-check.md](docs/dsh-live-check.md).
+- **Qwen Code** (`qwen`) support (a preview) was built and run live against Qwen Code 0.29.10 with
+  a local model (install, the MCP tools, the hooks, past sessions, summaries through a sandboxed
+  `qwen -p`, uninstall), on macOS only. Not done: `bench` through Qwen Code; the import of its own
+  memory files (the extractor runs after every run unless install switches it off, which is the
+  default answer); SessionEnd, which Qwen Code fires only when an interactive session exits, so
+  a `qwen -p` run ends with its MCP connection. In a headless run an MCP tool must be allowed
+  (`--allowed-tools 'mcp__graphersal-memory__*'`) or the run refuses it; install does not write
+  that permission. [docs/qwen-live-check.md](docs/qwen-live-check.md).
 - **Claude Code in the Claude desktop app** shares the terminal's files, so one install covers
   both; chats without a folder share one project ("Claude desktop scratch"). Run live in the
   macOS app ([docs/claude-desktop-live-check.md](docs/claude-desktop-live-check.md)); the Windows
@@ -388,5 +398,5 @@ and an MCP endpoint ([site](https://graphersal.github.io)).
 ## Licence
 
 Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE). Claude, Claude
-Code, Codex, Cursor, opencode, CodeWhale, DeepSeek and DeepSeek Harness are names of their
+Code, Codex, Cursor, opencode, CodeWhale, DeepSeek, DeepSeek Harness, Qwen and Qwen Code are names of their
 respective owners; graphersal-memory is not affiliated with or endorsed by any of them.

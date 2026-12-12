@@ -740,7 +740,13 @@ fn instruction_lines_about_memory_elsewhere_are_found_and_never_edited() {
     // In the registry's order.
     assert_eq!(
         found.mentions[2].loaded_by,
-        [Kind::OpenCode, Kind::Codex, Kind::Cursor, Kind::CodeWhale]
+        [
+            Kind::OpenCode,
+            Kind::Codex,
+            Kind::Cursor,
+            Kind::CodeWhale,
+            Kind::Qwen
+        ]
     );
     let doctor = doctor_texts(&setup);
     let line = doctor

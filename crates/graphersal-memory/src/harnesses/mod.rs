@@ -13,6 +13,7 @@ pub mod cursor;
 pub mod dsh;
 pub mod headless;
 pub mod opencode;
+pub mod qwen;
 use std::path::Path;
 
 use crate::harnesses::agent::{Harness, Kind};
@@ -22,6 +23,7 @@ use crate::harnesses::codex::Codex;
 use crate::harnesses::cursor::Cursor;
 use crate::harnesses::dsh::Dsh;
 use crate::harnesses::opencode::OpenCode;
+use crate::harnesses::qwen::Qwen;
 use crate::install::Setup;
 use crate::memory::sessions::SessionSource;
 use crate::runtime::protocol::StartContextMode;
@@ -36,6 +38,7 @@ pub struct Harnesses {
     cursor: Cursor,
     codewhale: CodeWhale,
     dsh: Dsh,
+    qwen: Qwen,
 }
 
 impl Harnesses {
@@ -57,6 +60,7 @@ impl Harnesses {
             cursor: Cursor::new(cursor::CursorPaths::resolve(env, data_dir)?),
             codewhale: CodeWhale::new(codewhale::CodeWhalePaths::resolve(env)?),
             dsh: Dsh::new(dsh::DshPaths::resolve(env)?),
+            qwen: Qwen::new(qwen::QwenPaths::resolve(env)?),
         })
     }
 
@@ -75,6 +79,7 @@ impl Harnesses {
             cursor: Cursor::new(cursor::CursorPaths::of_home(home, data_dir)),
             codewhale: CodeWhale::new(codewhale::CodeWhalePaths::of_home(home)),
             dsh: Dsh::new(dsh::DshPaths::of_home(home)),
+            qwen: Qwen::new(qwen::QwenPaths::of_home(home)),
         }
     }
 
@@ -112,6 +117,7 @@ impl Harnesses {
             Kind::Cursor => &self.cursor,
             Kind::CodeWhale => &self.codewhale,
             Kind::Dsh => &self.dsh,
+            Kind::Qwen => &self.qwen,
         }
     }
 }
@@ -172,6 +178,22 @@ impl Setup {
     /// DeepSeek Harness's files.
     pub fn dsh(&self) -> &dsh::DshPaths {
         self.harnesses.dsh.paths()
+    }
+
+    /// Qwen Code.
+    pub fn qwen_agent(&self) -> &Qwen {
+        &self.harnesses.qwen
+    }
+
+    /// Qwen Code's files.
+    pub fn qwen(&self) -> &qwen::QwenPaths {
+        self.harnesses.qwen.paths()
+    }
+
+    /// Replaces Qwen Code's files (tests of another home).
+    #[cfg(test)]
+    pub fn set_qwen(&mut self, paths: qwen::QwenPaths) {
+        self.harnesses.qwen = Qwen::new(paths);
     }
 
     /// Replaces DeepSeek Harness's files (tests of another home).
@@ -282,6 +304,13 @@ pub fn driver(kind: Kind) -> &'static Driver {
             headless: Some(&crate::harnesses::dsh::HeadlessRun),
             native_slugs: None,
             start_context: crate::harnesses::dsh::start_context,
+            scratch: None,
+        },
+        Kind::Qwen => &Driver {
+            sessions: &crate::harnesses::qwen::sessions::Sessions,
+            headless: Some(&crate::harnesses::qwen::HeadlessRun),
+            native_slugs: None,
+            start_context: crate::harnesses::qwen::start_context,
             scratch: None,
         },
     }
