@@ -25,13 +25,13 @@ environment variables for your account").
 ```sh
 curl -fsSL https://github.com/graphersal/graphersal-memory/releases/latest/download/install.sh | sh
 # a given version or directory
-curl -fsSL https://github.com/graphersal/graphersal-memory/releases/latest/download/install.sh | sh -s -- --version v0.3.0 --dir /usr/local/bin
+curl -fsSL https://github.com/graphersal/graphersal-memory/releases/latest/download/install.sh | sh -s -- --version v0.4.0 --dir /usr/local/bin
 ```
 
 ```powershell
 irm https://github.com/graphersal/graphersal-memory/releases/latest/download/install.ps1 | iex
 # a given version or directory
-& ([scriptblock]::Create((irm https://github.com/graphersal/graphersal-memory/releases/latest/download/install.ps1))) -Version v0.3.0 -Dir C:\Tools
+& ([scriptblock]::Create((irm https://github.com/graphersal/graphersal-memory/releases/latest/download/install.ps1))) -Version v0.4.0 -Dir C:\Tools
 ```
 
 The same options can be set as environment variables (`GRAPHERSAL_MEMORY_VERSION`,
@@ -65,13 +65,13 @@ cargo binstall graphersal-memory
 ```text
 graphersal-memory upgrade
   installed: 0.2.0 (/Users/you/.local/bin/graphersal-memory)
-  latest:    0.3.0
-  notes:     https://github.com/graphersal/graphersal-memory/releases/tag/v0.3.0
+  latest:    0.4.0
+  notes:     https://github.com/graphersal/graphersal-memory/releases/tag/v0.4.0
 
 The upgrade, through the release's installer (it was installed with it):
 
-  1. download https://github.com/graphersal/graphersal-memory/releases/download/v0.3.0/install.sh
-  2. sh /tmp/graphersal-memory-upgrade-4242/install.sh --version v0.3.0 --dir /Users/you/.local/bin
+  1. download https://github.com/graphersal/graphersal-memory/releases/download/v0.4.0/install.sh
+  2. sh /tmp/graphersal-memory-upgrade-4242/install.sh --version v0.4.0 --dir /Users/you/.local/bin
   3. /Users/you/.local/bin/graphersal-memory daemon restart
   4. /Users/you/.local/bin/graphersal-memory install --refresh --yes (the installed parts to the new version)
   5. /Users/you/.local/bin/graphersal-memory --version
