@@ -4,7 +4,7 @@
 graph on your machine, searched through MCP instead of loaded on every turn.**
 
 Works with Claude Code, opencode, OpenAI Codex CLI, Cursor, CodeWhale (preview), DeepSeek
-Harness (`dsh`, preview) and Qwen Code (`qwen`, preview). One binary, no account, no telemetry. Version 0.3.0 is an early release, and honest about its limits
+Harness (`dsh`, preview) and Qwen Code (`qwen`, preview). One binary, no account, no telemetry. Version 0.4.0 is an early release, and honest about its limits
 ([status](#status)).
 
 <picture>
@@ -283,12 +283,12 @@ another harness? A harness is one module behind one interface:
 
 ## Status
 
-graphersal-memory 0.3.0 is an early release. Prebuilt binaries are published for **Linux**
+graphersal-memory 0.4.0 is an early release. Prebuilt binaries are published for **Linux**
 (x86_64 and arm64, static), **macOS** (arm64 and x86_64) and **Windows** (x86_64). It has been
 used most on macOS. The test suite runs on Linux, macOS and Windows, and the release workflow
 smoke-tests every binary on its platform.
 
-Known limits of 0.3.0:
+Known limits of 0.4.0:
 
 - **Cursor** support is built from Cursor's documentation and tested against fixtures; it has not
   been run with a live Cursor yet. You can help: [docs/cursor-live-check.md](docs/cursor-live-check.md).
@@ -307,7 +307,7 @@ Known limits of 0.3.0:
   DeepSeek API requests unless you switch it off in its home layer
   ([docs/privacy.md](docs/privacy.md#deepseek-harness-dsh)):
   [docs/dsh-live-check.md](docs/dsh-live-check.md).
-- **Qwen Code** (`qwen`) support (a preview) was built and run live against Qwen Code 0.29.10 with
+- **Qwen Code** (`qwen`) support (new in 0.4.0, a preview) was built and run live against Qwen Code 0.29.10 with
   a local model (install, the MCP tools, the hooks, past sessions, summaries through a sandboxed
   `qwen -p`, uninstall), on macOS only. Not done: `bench` through Qwen Code; the import of its own
   memory files (the extractor runs after every run unless install switches it off, which is the
