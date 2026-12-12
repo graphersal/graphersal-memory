@@ -6,6 +6,7 @@
 //! `crate::memory::hook`.
 
 pub mod bench;
+pub mod desktop;
 pub mod hook;
 pub mod import;
 pub mod install;
@@ -58,21 +59,15 @@ impl Harness for ClaudeCode {
         Kind::ClaudeCode
     }
 
-    /// On the search path, else `~/.local/bin/claude` (the native installer) or
-    /// `~/.claude/local/claude` (the old local install).
+    /// On the search path, else `~/.local/bin/claude` (the native installer),
+    /// `~/.claude/local/claude` (the old local install) or the desktop app's own
+    /// ([`desktop::app_programs`]).
     fn find_program(&self, home: &Path, search: Option<&OsStr>) -> Option<PathBuf> {
         let path = match search {
             Some(path) => Some(path.to_os_string()),
             None => std::env::var_os("PATH"),
         };
-        let mut candidates: Vec<PathBuf> = path
-            .iter()
-            .flat_map(std::env::split_paths)
-            .flat_map(|dir| ["claude", "claude.exe", "claude.cmd"].map(|name| dir.join(name)))
-            .collect();
-        candidates.push(home.join(".local").join("bin").join("claude"));
-        candidates.push(home.join(".claude").join("local").join("claude"));
-        candidates.into_iter().find(|p| p.is_file())
+        on_path(path).or_else(|| off_path(home))
     }
 
     fn config_roots(&self) -> Vec<PathBuf> {
@@ -205,6 +200,37 @@ impl Harness for ClaudeCode {
     }
 }
 
+/// `claude` in a directory of `path` (a `PATH` value).
+fn on_path(path: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    path.iter()
+        .flat_map(std::env::split_paths)
+        .flat_map(|dir| ["claude", "claude.exe", "claude.cmd"].map(|name| dir.join(name)))
+        .find(|p| p.is_file())
+}
+
+/// `claude` in a known place off `PATH`: the native installer's, the old local install's, then
+/// the desktop app's newest.
+fn off_path(home: &Path) -> Option<PathBuf> {
+    [
+        home.join(".local").join("bin").join("claude"),
+        home.join(".claude").join("local").join("claude"),
+    ]
+    .into_iter()
+    .chain(desktop::app_programs(home))
+    .find(|p| p.is_file())
+}
+
+/// The program a command's bare `claude` runs: `None` (as it is) when `path` has one, else the
+/// first known place off `PATH` ([`off_path`]). A daemon started by the desktop app has the
+/// app's short `PATH`, without `~/.local/bin`, and a user of the app may have no `claude` but
+/// the app's.
+pub fn bare_program(home: Option<&Path>, path: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    if on_path(path).is_some() {
+        return None;
+    }
+    off_path(home?)
+}
+
 /// Claude Code's start context: none in the MCP instructions when our SessionStart hook
 /// delivers it, else the short one (Claude Code cuts a server's instructions).
 pub fn start_context(hook: bool) -> crate::runtime::protocol::StartContextMode {
@@ -308,6 +334,27 @@ impl crate::harnesses::headless::Headless for ClaudeHeadless {
         Some(crate::config::DEFAULT_HARNESS_COMMAND)
     }
 
+    /// A bare `claude` not on `PATH` runs from a known place ([`bare_program`]).
+    fn summaries_run(
+        &self,
+        mut args: Vec<String>,
+        _work_dir: &Path,
+        user_env: crate::harnesses::headless::UserEnv<'_>,
+    ) -> Result<crate::harnesses::headless::Prepared, String> {
+        if args.first().is_some_and(|program| program == "claude") {
+            let env = |name: &str| match user_env {
+                Some(env) => env(name),
+                None => std::env::var(name).ok(),
+            };
+            let home = crate::runtime::store::home_dir(&env).ok();
+            let path = env("PATH").map(std::ffi::OsString::from);
+            if let Some(program) = bare_program(home.as_deref(), path) {
+                args[0] = program.display().to_string();
+            }
+        }
+        Ok((args, Vec::new()))
+    }
+
     fn bench_command(&self) -> Option<&'static str> {
         Some("claude -p")
     }
@@ -361,5 +408,63 @@ mod tests {
             PathBuf::from("/h/.claude/rules/graphersal-memory-global.md")
         );
         assert_eq!(agent.auto_memory_key(), Some("autoMemoryEnabled"));
+    }
+
+    #[test]
+    fn a_bare_claude_runs_from_a_known_place_when_path_has_none() {
+        use crate::harnesses::headless::Headless;
+        let home = crate::runtime::mcp_tests::TempDir::new("claude-bare-home");
+        let bin = crate::runtime::mcp_tests::TempDir::new("claude-bare-bin");
+        let app = home
+            .path()
+            .join("Library")
+            .join("Application Support")
+            .join("Claude")
+            .join("claude-code")
+            .join("2.1.326")
+            .join("b")
+            .join("claude.app")
+            .join("Contents")
+            .join("MacOS");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(app.join("claude"), "").unwrap();
+        let home_text = home.path().display().to_string();
+        let bin_text = bin.path().display().to_string();
+        let run = |command: &[&str]| {
+            let env = |name: &str| match name {
+                "HOME" | "USERPROFILE" => Some(home_text.clone()),
+                "PATH" => Some(bin_text.clone()),
+                _ => None,
+            };
+            let args = command.iter().map(|s| s.to_string()).collect();
+            ClaudeHeadless
+                .summaries_run(args, home.path(), Some(&env))
+                .unwrap()
+                .0
+        };
+        // Only the desktop app's: it runs.
+        assert_eq!(
+            run(&["claude", "-p"])[0],
+            app.join("claude").display().to_string()
+        );
+        // The native installer's comes before the app's.
+        let local = home.path().join(".local").join("bin");
+        std::fs::create_dir_all(&local).unwrap();
+        std::fs::write(local.join("claude"), "").unwrap();
+        assert_eq!(
+            run(&["claude", "-p"])[0],
+            local.join("claude").display().to_string()
+        );
+        // On PATH, or a path the user wrote: as it is.
+        std::fs::write(bin.path().join("claude"), "").unwrap();
+        assert_eq!(run(&["claude", "-p"]), vec!["claude", "-p"]);
+        assert_eq!(run(&["/opt/claude", "-p"])[0], "/opt/claude");
+        assert_eq!(
+            ClaudeCode::new(
+                ClaudePaths::resolve(&|name| (name == "HOME").then(|| home_text.clone())).unwrap()
+            )
+            .find_program(home.path(), Some(bin.path().as_os_str())),
+            Some(bin.path().join("claude"))
+        );
     }
 }

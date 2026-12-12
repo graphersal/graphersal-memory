@@ -4856,6 +4856,16 @@ pub fn shared_doctor(setup: &Setup) -> Vec<Finding> {
             ));
         } else if program_found(&program) {
             findings.push(ok(format!("summaries: on, through {program}")));
+        } else if let Some(found) = (program == "claude")
+            .then(|| setup.program(Kind::ClaudeCode))
+            .flatten()
+        {
+            // Not on PATH, but where the summaries look for a bare `claude` (the native
+            // installer's, the desktop app's: `claude_code::bare_program`).
+            findings.push(ok(format!(
+                "summaries: on, through {program} ({})",
+                setup.show(&found.display().to_string())
+            )));
         } else {
             findings.push(problem(
                 format!("summaries are on, but the harness {program} is not found"),

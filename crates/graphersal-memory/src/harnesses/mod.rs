@@ -200,6 +200,35 @@ pub struct Driver {
     /// The start context its MCP connections get, given whether its own start hook delivers
     /// it (`Harness::start_hook_installed`).
     pub start_context: fn(bool) -> StartContextMode,
+    /// Its scratch folders, where sessions without a project folder run (one project for all
+    /// of them, [`scratch_root`]).
+    pub scratch: Option<Scratch>,
+}
+
+/// Where a harness runs sessions that have no project folder.
+pub struct Scratch {
+    /// The folder all its scratch sessions share, when a directory is in one.
+    pub root: fn(&Path) -> Option<std::path::PathBuf>,
+    /// The project's name in the UI.
+    pub name: &'static str,
+}
+
+/// The project folder of a session in a harness's scratch folder (all its scratch sessions
+/// share it), else `None`.
+pub fn scratch_root(dir: &Path) -> Option<std::path::PathBuf> {
+    Kind::ALL
+        .into_iter()
+        .filter_map(|kind| driver(kind).scratch.as_ref())
+        .find_map(|scratch| (scratch.root)(dir))
+}
+
+/// The UI's name of a project whose folder is a harness's scratch folder.
+pub fn scratch_name(dir: &Path) -> Option<&'static str> {
+    Kind::ALL
+        .into_iter()
+        .filter_map(|kind| driver(kind).scratch.as_ref())
+        .find(|scratch| (scratch.root)(dir).as_deref() == Some(dir))
+        .map(|scratch| scratch.name)
 }
 
 /// The whole start context in the MCP instructions.
@@ -215,36 +244,45 @@ pub fn driver(kind: Kind) -> &'static Driver {
             headless: Some(&crate::harnesses::claude_code::ClaudeHeadless),
             native_slugs: None,
             start_context: crate::harnesses::claude_code::start_context,
+            scratch: Some(Scratch {
+                root: crate::harnesses::claude_code::desktop::scratch_root,
+                name: crate::harnesses::claude_code::desktop::SCRATCH_NAME,
+            }),
         },
         Kind::OpenCode => &Driver {
             sessions: &crate::harnesses::opencode::sessions::Sessions,
             headless: Some(&crate::harnesses::opencode::HeadlessRun),
             native_slugs: None,
             start_context: full,
+            scratch: None,
         },
         Kind::Codex => &Driver {
             sessions: &crate::harnesses::codex::sessions::Sessions,
             headless: Some(&crate::harnesses::codex::HeadlessRun),
             native_slugs: None,
             start_context: full,
+            scratch: None,
         },
         Kind::Cursor => &Driver {
             sessions: &crate::harnesses::cursor::sessions::Sessions,
             headless: Some(&crate::harnesses::cursor::HeadlessRun),
             native_slugs: None,
             start_context: full,
+            scratch: None,
         },
         Kind::CodeWhale => &Driver {
             sessions: &crate::harnesses::codewhale::sessions::Sessions,
             headless: Some(&crate::harnesses::codewhale::HeadlessRun),
             native_slugs: Some(crate::harnesses::codewhale::memory::imported_slugs),
             start_context: crate::harnesses::codewhale::start_context,
+            scratch: None,
         },
         Kind::Dsh => &Driver {
             sessions: &crate::harnesses::dsh::sessions::Sessions,
             headless: Some(&crate::harnesses::dsh::HeadlessRun),
             native_slugs: None,
             start_context: crate::harnesses::dsh::start_context,
+            scratch: None,
         },
     }
 }

@@ -305,6 +305,11 @@ Known limits of 0.3.0:
   DeepSeek API requests unless you switch it off in its home layer
   ([docs/privacy.md](docs/privacy.md#deepseek-harness-dsh)):
   [docs/dsh-live-check.md](docs/dsh-live-check.md).
+- **Claude Code in the Claude desktop app** shares the terminal's files, so one install covers
+  both; chats without a folder share one project ("Claude desktop scratch"). Built from the
+  macOS app's layout and not yet run through the live checklist
+  ([docs/claude-desktop-live-check.md](docs/claude-desktop-live-check.md)); the Windows app is
+  not checked. Cowork sessions (a virtual machine) are not supported.
 - **Windows**: no harness has been run live on Windows yet; the daemon, install and the hooks are
   covered by the test suite there.
 - **The browser UI** needs internet for its libraries; it has been run in a browser only on macOS

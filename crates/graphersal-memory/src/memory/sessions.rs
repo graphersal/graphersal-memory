@@ -461,8 +461,10 @@ pub fn project_of(transcript: &Transcript, file: &Path) -> Option<String> {
         return Some(if dir.is_dir() {
             crate::runtime::mcp::project_key(None, dir)
         } else {
-            // The directory is gone: keep its path, the key it had.
-            cwd.clone()
+            // The directory is gone: keep its path, the key it had (a scratch session's: the
+            // scratch folder all of them share).
+            crate::harnesses::scratch_root(dir)
+                .map_or_else(|| cwd.clone(), |root| root.display().to_string())
         });
     }
     let dir = crate::harnesses::claude_code::import::resolve_project_dir(file.parent()?)?;

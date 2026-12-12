@@ -17,8 +17,10 @@ browser ──http───> ui (graphersal-memory ui)                 ──soc
 
 - **Shim** (`graphersal-memory mcp`). Your harness starts it, one per agent session, exactly like
   any other stdio MCP server. It finds the project (for a developer, the repository root of the
-  working directory), connects to the daemon's socket, starting the daemon if none is running,
-  sends one handshake line, and then relays MCP messages in both directions, one line at a time.
+  working directory; the Claude desktop app's chats without a folder share one project, see
+  [Harnesses](harnesses.md#in-the-claude-desktop-app)), connects to the daemon's socket,
+  starting the daemon if none is running, sends one handshake line, and then relays MCP
+  messages in both directions, one line at a time.
   It holds no store; it remembers only what it needs to reconnect when the daemon restarts (see
   Crashes below).
 - **Daemon** (`graphersal-memory daemon`). This is the only process that opens the stores. The

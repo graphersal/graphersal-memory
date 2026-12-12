@@ -67,7 +67,12 @@ Unit tests that need more than one module's helpers sit beside their module as
     harness refactor (moving every per-harness branch behind the trait) is under way;
   - `src/harnesses/claude_code.rs` + `src/harnesses/claude_code/`: Claude Code, a harness module like the others:
     `ClaudeCode` (its `Harness`, `HookHandler` and `OwnMemory` parts, `GLOBAL_RULES_FILE`),
-    `ClaudeHeadless`; `claude_code/install.rs` its install parts (the rule block texts and
+    `ClaudeHeadless`; `claude_code/desktop.rs` the Claude desktop app's Code tab (same files; `app_programs`: the
+    app's own `claude`, which `find_program` and `bare_program` (the summaries' bare `claude`
+    off `PATH`, `ClaudeHeadless::summaries_run`) fall back to; `scratch_root`: the app's
+    folder-less chats are one project, through the registry's `Driver::scratch`,
+    `harnesses::scratch_root` in `mcp::project_key` and `sessions::project_of`,
+    `harnesses::scratch_name` for the UI); `claude_code/install.rs` its install parts (the rule block texts and
     `PREVIOUS_BLOCK_FINGERPRINTS`, `ClaudePaths`, the block helpers, `claude_plan`, the
     structural `claude_removal`, `inspect`, `status_lines`, `claude_doctor`, the Git Bash checks,
     `claude_start_hook_installed`), `claude_code/other.rs` its
@@ -661,7 +666,7 @@ Unit tests that need more than one module's helpers sit beside their module as
   store gets the new catalog at its next start. Test a body change with the round trips in
   `src/runtime/mcp_tests.rs`; descriptions stay short (they are paid on every agent turn).
 - `docs/`: the user-facing documentation (why, how it works, A/B method, privacy, harnesses,
-  install, the command cheat sheet `command_cheatsheet.md`, roadmap, the Cursor, CodeWhale and DeepSeek Harness live checks) and `docs/adding-a-harness.md` (the checklist for a
+  install, the command cheat sheet `command_cheatsheet.md`, roadmap, the Cursor, CodeWhale, DeepSeek Harness and Claude desktop app live checks) and `docs/adding-a-harness.md` (the checklist for a
   new harness); `docs/images/`: the README's screenshots (a demo
   project with invented memories, light and dark).
 

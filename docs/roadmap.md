@@ -10,7 +10,7 @@ thought of is welcome there.
 |---|---|
 | Memory core | A local graph store with the memory tools over MCP (search, read, remember, forget, pin, past sessions), project and global memories, and two MCP servers: `use` (on) and `develop` (structure tools, off by default). |
 | Shared daemon | Several agent sessions share one memory at once. A small background daemon starts on demand and exits after two idle hours, with no ports and no setup; upgrades and crashes are handled without your help. |
-| One-command install | `install` (a short wizard) and `uninstall` for Claude Code, opencode 1.x and 2.x, OpenAI Codex CLI, Cursor, CodeWhale (new in 0.2.0, a preview) and DeepSeek Harness (`dsh`; new in 0.3.0, a preview, not yet run live: install, uninstall, status, doctor, past sessions, the short start context, other memory reported; no summaries or `bench` through it), any combination on one store; `status` and `doctor`; the import of Claude Code's file memory; the export back into files on `uninstall` (`export --to-files`); a moved repository keeps its memories (`projects`). |
+| One-command install | `install` (a short wizard) and `uninstall` for Claude Code, opencode 1.x and 2.x, OpenAI Codex CLI, Cursor, CodeWhale (new in 0.2.0, a preview) and DeepSeek Harness (`dsh`; new in 0.3.0, a preview, not yet run live: install, uninstall, status, doctor, past sessions, the short start context, other memory reported; no summaries or `bench` through it), any combination on one store; Claude Code in the Claude desktop app with the same install (its own `claude` found, folder-less chats one project; macOS, not yet run through its live check); `status` and `doctor`; the import of Claude Code's file memory; the export back into files on `uninstall` (`export --to-files`); a moved repository keeps its memories (`projects`). |
 | Embedding model | `minishlab/potion-retrieval-32M` (English) or `minishlab/potion-multilingual-128M`, downloaded once from Hugging Face and run locally on the CPU, or a built-in embedder with no download. |
 | Start context | Pinned, "how to work" and "about you" memories at the start of every session, within a character budget (8,000 by default), so a harness's own file memory can be switched off without losing your rules. |
 | Conflicts | `remember` checks a new memory against its nearest neighbours; a later decision supersedes an older one and keeps its history; open conflicts and unchecked imported memories in `conflicts()`, settled with `settle`. |
@@ -41,6 +41,12 @@ thought of is welcome there.
   live data.
 - **A browser UI without CDNs**, so it works offline, and more settings in it.
 - **A larger measurement**: a rerun of the A/B as the memory grows, and a synthetic scale test.
+- **Move to the next graphersal-serve** (today pinned to `=0.6.2`): its `/api/info` carries the
+  host-neutral marker `protocol: "graphersal/1"` by itself, which the newer playground needs to
+  recognise the host; name the host with `ContextBuilder::server_name` (the default is still
+  `graphersal-dev`); the DEV badge now needs `ContextBuilder::dev(true)` (hosts answer
+  `dev: false` otherwise), so leave it off unless wanted; `SERVER_ID` is renamed
+  `DEFAULT_SERVER_NAME`. Check the browser UI's profile and the `ui` relay against it.
 
 ## Later
 

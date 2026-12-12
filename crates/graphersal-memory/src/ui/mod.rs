@@ -709,9 +709,13 @@ fn ui_api(
     }
 }
 
-/// A project's short name: the last part of its newest path, else of its id.
+/// A project's short name: a harness's name for its scratch folder
+/// (`crate::harnesses::scratch_name`), else the last part of its newest path, else of its id.
 fn project_name(project: &crate::memory::projects::Project) -> String {
     let from = project.paths.first().unwrap_or(&project.id);
+    if let Some(name) = crate::harnesses::scratch_name(Path::new(from)) {
+        return name.to_string();
+    }
     from.trim_end_matches(['/', '\\'])
         .rsplit(['/', '\\'])
         .next()
@@ -819,6 +823,33 @@ mod tests {
         assert!(same_bytes(a.as_bytes(), a.as_bytes()));
         assert!(!same_bytes(a.as_bytes(), b.as_bytes()));
         assert!(!same_bytes(a.as_bytes(), &a.as_bytes()[..63]));
+    }
+
+    #[test]
+    fn a_project_is_named_by_its_folder_and_the_desktop_scratch_by_its_name() {
+        let project = |path: PathBuf| crate::memory::projects::Project {
+            id: "p1".to_string(),
+            paths: vec![path.display().to_string()],
+            remotes: Vec::new(),
+            root_commit: None,
+        };
+        assert_eq!(
+            project_name(&project(Path::new("work").join("my-app"))),
+            "my-app"
+        );
+        let scratch = Path::new("Library")
+            .join("Application Support")
+            .join("Claude")
+            .join("scratch-workspaces");
+        assert_eq!(
+            project_name(&project(scratch.clone())),
+            crate::harnesses::claude_code::desktop::SCRATCH_NAME
+        );
+        // A scratch chat recorded before the folders became one project keeps its own name.
+        assert_eq!(
+            project_name(&project(scratch.join("a").join("o").join("scratch-1"))),
+            "scratch-1"
+        );
     }
 
     #[test]
