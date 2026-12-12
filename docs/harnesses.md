@@ -6,6 +6,8 @@
 > source (v0.10.2), tested against fixtures and run live once on macOS, details in its section).
 > DeepSeek Harness (`dsh`, new in 0.3.0) is a **preview** too: built from its source (dsh-v0.2.2-rc.3) and
 > tested against fixtures, not run live yet, without summaries and `bench`.
+> Qwen Code (`qwen`) is a **preview** as well: built against 0.29.10 and run live on macOS with a local
+> model (details in its section), without `bench`.
 > Any of them can be installed at once and share one store and one daemon.
 
 Every harness below supports MCP, so the memory tools work the same way everywhere. What differs is
@@ -20,6 +22,7 @@ transcripts, and whether it has hooks.
 | Cursor | install, rule file, hooks, past sessions the hooks report (no summaries or bench through Cursor; not yet checked with a live Cursor) | a member of `mcpServers` in `~/.cursor/mcp.json`, edited in place with a backup | a rule file of our own, `~/.cursor/rules/graphersal-memory.mdc` (`alwaysApply: true`) | the transcripts its hooks name (`transcript_path`), read-only | sessionStart / sessionEnd in `~/.cursor/hooks.json` |
 | CodeWhale (preview) | install, rule block, past sessions, the import of its own memory, opt-in summaries (no bench through CodeWhale yet; run live once, on macOS) | members of `servers` (or `mcpServers`) in `~/.codewhale/mcp.json`, edited in place with a backup; our tools in `[tools] always_load` of `~/.codewhale/config.toml` | a marked block in `~/.codewhale/AGENTS.md` (or the global file CodeWhale loads) | its saved sessions (`~/.codewhale/sessions/<id>.json`), read-only | none: the MCP connection marks the start and end |
 | DeepSeek Harness (`dsh`; preview) | install, rule block, past sessions, other memory reported (no summaries or bench through dsh; not yet run live) | one managed block in `~/.dsh/cordis.patch.yml` (`$DSH_HOME`), the home layer every profile reads, edited as text with a backup | a marked block in `~/.dsh/AGENTS.md` | its session files (`~/.dsh/sessions/<project>/<session>/session.v4.jsonl.zstd`), read-only | none: the MCP connection marks the start and end |
+| Qwen Code (`qwen`; preview) | install, rule block, hooks, past sessions, opt-in summaries (no bench through Qwen Code yet; run live on macOS with a local model) | a member of `mcpServers` in `~/.qwen/settings.json` (`$QWEN_HOME`; JSONC kept), edited in place with a backup, with `alwaysLoadTools` | a marked block in `~/.qwen/QWEN.md` | its JSON Lines transcripts (`~/.qwen/projects/<project>/chats/`) | SessionStart / SessionEnd |
 
 The rule block tells the agent how to use the memory tools, what is worth saving (what later
 sessions and similar tasks need, not the current task's plan or progress) and which memory
@@ -55,6 +58,7 @@ gets to the model, per harness (documentation checked on 2026-11-11):
 | Cursor | the sessionStart hook's `additional_context`, and the MCP server's `instructions` | `additional_context` is documented as "Additional context to add to the conversation's initial system context" ([hooks](https://cursor.com/docs/hooks)); whether Cursor gives MCP instructions to the model is not documented. Both carry it until a live check shows whether Cursor reads the instructions (then the text reaches the model twice; see [cursor-live-check.md](cursor-live-check.md)). |
 | CodeWhale | the MCP server's `instructions`, cut to 4,096 characters (as Claude Code's without the hook) | CodeWhale gives the model a server's instructions as a runtime note, cut after 4,096 bytes (`crates/mcp/src/lib.rs`, `crates/tui/src/runtime_handoff.rs`); its hooks run only with `[hooks] enabled = true` and do not name the saved session, so install adds none. Our entry's `env` names the harness, so the server fits the text to that limit. |
 | DeepSeek Harness (`dsh`) | the MCP server's `instructions`, cut to 4,096 characters (as Claude Code's without the hook) | dsh puts every server's instructions into the system prompt, but rejects the whole server (it does not cut) when they are longer than `maxInstructionBytes` (32,768 bytes by default; `packages/mcp/mcp-client/src/connection.ts`). Our row's `env` names the harness, so the server keeps the instructions far below that (a test proves the bound for any characters). |
+| Qwen Code | the SessionStart hook's output (plain stdout, which Qwen Code adds to the model's context), and the MCP server's `instructions` (short, until the hook is installed) | A user SessionStart hook's stdout reached the model in a live run (and `hookSpecificOutput.additionalContext` too). Whether Qwen Code shows a server's instructions at all is not verified. |
 
 **Claude Code without the hook needs v2.1.296 or newer** for the start context to arrive through
 the instructions: graphersal-memory fits them to 4,096 characters, the limit since v2.1.296; older
@@ -83,10 +87,10 @@ and `doctor` show what is there; nothing of yours is changed unless you choose i
 
 | What | Where | How |
 |---|---|---|
-| Built-in memory | Claude Code `autoMemoryEnabled` and its memory files; Codex `[features] memories` and `$CODEX_HOME/memories_v2/`; Cursor's Memories | on/off and how many files; Cursor keeps its Memories itself (not readable from files: its Settings, "Rules & Memories", shows them); opencode and DeepSeek Harness have none |
-| Other memory tools | the MCP entries of `~/.claude.json` (user scope and each project's local scope) and a project's `.mcp.json`, opencode's `mcp` / `mcp.servers`, Codex's `[mcp_servers.*]`, Cursor's `~/.cursor/mcp.json` and a project's `.cursor/mcp.json`, DeepSeek Harness's MCP client rows and `mcp-manager` servers in its home layer and each profile layer (`~/.dsh/profiles/*/cordis.patch.yml`) | a known tool's name in the entry's name, command, arguments or URL; or a name that says memory; or tool names that look like memory tools (`remember`, `recall`, `add_memory`, `search_memory`, `create_entities`, ...) where the configuration shows them: the entry's own allow lists, Claude Code's permission rules `mcp__<server>__<tool>` |
+| Built-in memory | Claude Code `autoMemoryEnabled` and its memory files; Codex `[features] memories` and `$CODEX_HOME/memories_v2/`; Cursor's Memories; Qwen Code `memory.enableManagedAutoMemory` and its files under `~/.qwen/projects/*/memory/` and `~/.qwen/memories/` | on/off and how many files; Cursor keeps its Memories itself (not readable from files: its Settings, "Rules & Memories", shows them); opencode and DeepSeek Harness have none |
+| Other memory tools | the MCP entries of `~/.claude.json` (user scope and each project's local scope) and a project's `.mcp.json`, opencode's `mcp` / `mcp.servers`, Codex's `[mcp_servers.*]`, Cursor's `~/.cursor/mcp.json` and a project's `.cursor/mcp.json`, Qwen Code's `mcpServers` in `~/.qwen/settings.json` and a project's `.qwen/settings.json` (switched off by removing the entry, kept in the record), DeepSeek Harness's MCP client rows and `mcp-manager` servers in its home layer and each profile layer (`~/.dsh/profiles/*/cordis.patch.yml`) | a known tool's name in the entry's name, command, arguments or URL; or a name that says memory; or tool names that look like memory tools (`remember`, `recall`, `add_memory`, `search_memory`, `create_entities`, ...) where the configuration shows them: the entry's own allow lists, Claude Code's permission rules `mcp__<server>__<tool>` |
 | Memory plugins | Claude Code `enabledPlugins` and `plugins/installed_plugins.json`, Claude Code hooks, opencode's `plugin` list and plugin files | a known tool's name |
-| Instruction files | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md` and rules, `AGENTS.md` / `AGENTS.override.md`, opencode's `instructions`, Cursor rules (`*.mdc`, `.cursorrules`), DeepSeek Harness's `~/.dsh/AGENTS.md` and `~/.agents/AGENTS.md`, user scope and the current project's | names only, so it works in any language: a paragraph or list item (wrapped lines belong to it) naming `MEMORY.md`, a known memory tool, another memory server found on the machine, or a memory tool name such as `create_entities`; a paragraph naming graphersal-memory is not counted. Whether the line really sends memory elsewhere is judged by the agent: the rule block tells it to point such an instruction out to you. opencode also loads `CLAUDE.md` (yours and the project's) when it has no `AGENTS.md` of its own; Codex loads a project file named in `project_doc_fallback_filenames` |
+| Instruction files | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md` and rules, `AGENTS.md` / `AGENTS.override.md`, opencode's `instructions`, Cursor rules (`*.mdc`, `.cursorrules`), DeepSeek Harness's `~/.dsh/AGENTS.md` and `~/.agents/AGENTS.md`, Qwen Code's `~/.qwen/QWEN.md`, `~/.qwen/AGENTS.md` and a project's `QWEN.md`, user scope and the current project's | names only, so it works in any language: a paragraph or list item (wrapped lines belong to it) naming `MEMORY.md`, a known memory tool, another memory server found on the machine, or a memory tool name such as `create_entities`; a paragraph naming graphersal-memory is not counted. Whether the line really sends memory elsewhere is judged by the agent: the rule block tells it to point such an instruction out to you. opencode also loads `CLAUDE.md` (yours and the project's) when it has no `AGENTS.md` of its own; Codex loads a project file named in `project_doc_fallback_filenames` |
 | External writers | each imported memory directory | a generated-file header in its `MEMORY.md` ("generated by", "do not edit", "exported from", ...), or imported files changed while no Claude Code session of that project ran (their modification time outside every transcript's time span, after the oldest transcript) |
 
 **Your choice per other memory tool** (wizard step "Other memory"; flags for scripts, each taking
@@ -973,6 +977,92 @@ naming `dsh` is refused with that reason. With dsh alone, summaries stay off; wi
 harness installed, they and the bench run through it (`summaries.harness_command` in
 `config.json`). This is revisited when dsh gains a way to run without tools.
 
+## Qwen Code (`qwen`; preview)
+
+[Qwen Code](https://github.com/QwenLM/qwen-code) (`@qwen-code/qwen-code`, Node 22 or later, a fork
+of Gemini CLI) is the Qwen team's terminal agent. Built and **run live** against **0.29.10** on
+macOS, with an OpenAI-compatible local model (LM Studio, `openai/gpt-oss-20b`) in an isolated
+`QWEN_HOME`: install, the MCP tools, the SessionStart hook's context, past sessions, summaries
+through `qwen -p`, uninstall. Linux, Windows, a hosted model and an interactive session are not
+checked ([qwen-live-check.md](qwen-live-check.md) lists what is open). The module docs
+(`crates/graphersal-memory/src/harnesses/qwen.rs`) say how each fact was seen; the documentation
+of Qwen Code and its source disagree in places (its docs name flags 0.29.10 does not have), so
+the binary's behaviour counts.
+
+### Where Qwen Code keeps things
+
+- **Home**: `$QWEN_HOME` when set (blank counts as unset, `~` is expanded, a relative one is
+  ignored), else `~/.qwen`. `QWEN_RUNTIME_DIR` moves only its runtime files.
+- **MCP servers**: `mcpServers` in `~/.qwen/settings.json` (JSONC: comments are kept). There is
+  no per-server off switch, so the develop server is registered only with `--enable-develop`.
+  The model sees a tool as `mcp__graphersal-memory__<function>`.
+- **Deferred tools**: by default Qwen Code keeps MCP tools out of the model's tool list and
+  reaches them through its `tool_search` and `tool_call`, which small models often get wrong. Our
+  `use` entry sets `alwaysLoadTools: true`, which puts the ten memory tools in the list.
+- **Approval**: Qwen Code asks before an MCP tool call, and a non-interactive `qwen -p` run
+  **refuses** one that is not allowed (`--allowed-tools 'mcp__graphersal-memory__*'`, or a rule in
+  its permission settings). Install never writes `trust` or a rule; `status` and the install
+  report say so.
+- **Rules**: `~/.qwen/QWEN.md` and `~/.qwen/AGENTS.md` both reach the model (a probe in each was
+  answered); the rule block goes into `QWEN.md`, after your own text.
+- **Session start and end**: hooks in `settings.json` (`hooks.SessionStart`, `hooks.SessionEnd`
+  groups, the shape of Claude Code's). User hooks ran with no approval step. SessionStart's
+  plain stdout reaches the model, so it carries the start line and the start context (pinned
+  memories, how you want to work) of the session's directory. **SessionEnd runs when an
+  interactive session ends, on `/clear` and when its ACP server ends, not in `qwen -p`**: a
+  headless run is indexed once unchanged for 30 minutes, or when its MCP connection ends.
+- **Sessions**: `~/.qwen/projects/<cwd with / as ->/chats/<id>.jsonl`, one record per line, a tree
+  (`parentUuid`; a rewind starts a new branch). The reader follows the branch from the last
+  conversation record, takes your prompts and the model's answers (not its thoughts), the tools
+  used, files edited, compaction summaries and the title; sub-agents and generated prompts are
+  left out. Sessions are indexed as `session:<id>`.
+- **Own memory**: `memory.enableManagedAutoMemory` (on by default). While it is on, every run
+  starts a second model call after the answer (`managed-auto-memory-extractor`) and writes
+  Markdown files under `~/.qwen/projects/<project>-<hash>/memory/` and `~/.qwen/memories/`.
+  The wizard asks, like Claude Code's, and the answer without questions is **off**; uninstall
+  switches it on again and exports every memory as Markdown. Those files are **not imported yet**
+  (their tree and generated index are not read); `status` and `doctor` report the memory.
+- **Program**: `qwen` on `PATH`, or in npm's global directory (`~/.npm-global/bin`,
+  `%APPDATA%\npm`), Volta's, Bun's or `~/.local/bin`.
+
+### What `install` changes
+
+| File | What | Left alone |
+|---|---|---|
+| `~/.qwen/settings.json` | `mcpServers.graphersal-memory` (`command`, `args`, `env` with `GRAPHERSAL_MEMORY_HARNESS=qwen`, `alwaysLoadTools`); one hook group in `hooks.SessionStart` and one in `hooks.SessionEnd` (`... hook session-start --harness qwen`); `memory.enableManagedAutoMemory: false` on request, its previous value recorded | everything else, comments included; your hooks; Qwen's own `$version` key |
+| `~/.qwen/QWEN.md` | the managed rule block, after your own text | your text; a hand edit inside the block is a conflict |
+
+State, backups and the byte-identical `uninstall` of an untouched file work as for the other
+harnesses (`<data dir>/install/qwen.json`). When Qwen Code rewrote the file after install (it
+adds `"$version"`), uninstall removes only our parts from the current text.
+
+`doctor` also reports hooks switched off (`disableAllHooks`, `hooksConfig.enabled`), our server
+left out of `mcp.allowed` or named in `mcp.excluded`, and a second registration in the project's
+`.qwen/settings.json`.
+
+### Summaries: through `qwen -p`
+
+The summaries run `qwen` (`summaries.harness_command`; the default is `qwen`) in a `QWEN_HOME` of
+its own: your model settings (`security`, `model`, `modelProviders`, `env`, `proxy`), your `.env`
+and, for a Qwen OAuth login, `oauth_creds.json` are copied; no MCP servers, hooks, memory or
+rules; `-p`, `-o json`, `--chat-recording=false`, `--approval-mode plan` (a probe run left no
+transcript). The prompt is on stdin. Qwen Code reports tokens but **no cost**: the run counts as
+free only when the command names a local `--openai-base-url` (for example `qwen --openai-base-url
+http://localhost:1234/v1`); otherwise the budget uses the estimate.
+
+### `bench`: planned
+
+The bench does not run through Qwen Code yet (its arms need sandboxes with their own MCP
+configuration and a login copied into them); `bench --harness-command qwen` says so.
+
+### Export on uninstall
+
+Qwen Code's own memory files are not a format the export writes into. Uninstall exports every
+memory as Markdown under `~/graphersal-memory-export/qwen/` (per project `MEMORY.md` and one file
+per memory, `global.md`); paste what you need into `~/.qwen/QWEN.md` or a project's `QWEN.md`, or
+import it there with `@<path>`. `graphersal-memory export --to-files --harness qwen` writes it
+again.
+
 ## Windows
 
 Windows 10 version 1803 or later, x86_64. CI runs the whole test suite on Windows, including the
@@ -988,6 +1078,7 @@ variable set by Git Bash or Cygwin is used only when `USERPROFILE` is missing.
 | Codex | `%USERPROFILE%\.codex\` (or `%CODEX_HOME%`, which Codex canonicalizes; so does install, so the hook trust keys Codex records match) | `cmd.exe /C` (`%ComSpec%`) | [`utils/home-dir`](https://github.com/openai/codex/blob/rust-v0.167.0/codex-rs/utils/home-dir/src/lib.rs), [`hooks/src/engine/command_runner.rs`](https://github.com/openai/codex/blob/rust-v0.167.0/codex-rs/hooks/src/engine/command_runner.rs) |
 | Cursor | `%USERPROFILE%\.cursor\` | PowerShell, so install writes a command PowerShell runs (see below) | [hooks](https://cursor.com/docs/hooks) ("On Windows, the desktop app runs hook commands through PowerShell") |
 | DeepSeek Harness (`dsh`) | `%USERPROFILE%\.dsh\` (or `%DSH_HOME%`); the program is npm's `dsh.cmd` (also looked for in `%APPDATA%\npm`) or the Desktop app's | no hooks | [`home-paths`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.3/packages/util/home-paths/src/index.ts), [`command-manager-entry.ts`](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.3/apps/desktop/src/command-manager-entry.ts) |
+| Qwen Code (`qwen`) | `%USERPROFILE%\.qwen\` (or `%QWEN_HOME%`); the program is npm's `qwen.cmd` (also looked for in `%APPDATA%\npm`) | not checked: install writes the command line every other harness's hook uses; no live run on Windows | [hooks](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) |
 
 - **Hook commands.** A command whose program is a quoted path (`"C:\...\graphersal-memory.exe"
   hook ...`) runs in Git Bash and `cmd.exe`, but not in PowerShell, which reads a quoted string

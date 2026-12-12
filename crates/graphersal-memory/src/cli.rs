@@ -29,7 +29,7 @@ const LONG_VERSION: &str = concat!(
         memory file on every turn. Everything stays on your machine.\n\n\
         Supported harnesses: Claude Code, opencode 1.x and 2.x, OpenAI Codex CLI, Cursor \
         (without summaries and bench), CodeWhale (without bench; preview) and DeepSeek Harness \
-        (`dsh`; without summaries and bench; preview). The harness \
+        (`dsh`; without summaries and bench; preview) and Qwen Code (`qwen`; without bench; preview). The harness \
         starts `mcp` itself; it shares one background daemon with every other session.",
     after_help = "Start with `graphersal-memory install`. \
         Docs: https://github.com/graphersal/graphersal-memory",
@@ -67,7 +67,7 @@ pub enum Command {
             The embedding model download (Hugging Face, once, into the data directory) is the \
             one network access of install; if it fails, the built-in embedder stays.")]
     Install {
-        /// The harness(es) to set up: claude-code, opencode, codex, cursor, codewhale, dsh or
+        /// The harness(es) to set up: claude-code, opencode, codex, cursor, codewhale, dsh, qwen or
         /// all
         /// (default: the wizard asks, offering every harness whose program is found on this
         /// machine; without questions, and with all: every harness found).
@@ -117,7 +117,7 @@ pub enum Command {
     /// Remove exactly what `install` added; your own settings stay untouched.
     Uninstall {
         /// The harness(es) to remove graph memory from: claude-code, opencode, codex, cursor,
-        /// codewhale, dsh or all (default and all: every harness it is installed in).
+        /// codewhale, dsh, qwen or all (default and all: every harness it is installed in).
         #[arg(long, value_enum)]
         harness: Option<Harness>,
         /// Show what would change without changing anything.
@@ -271,7 +271,7 @@ pub enum Command {
         action: SummariesAction,
     },
     /// Export the memories back into the harness's file memory (--to-files; what uninstall
-    /// does first; opencode, Codex, Cursor, CodeWhale and DeepSeek Harness, which have none:
+    /// does first; opencode, Codex, Cursor, CodeWhale, DeepSeek Harness and Qwen Code, which have none:
     /// readable Markdown files under ~/graphersal-memory-export/<harness>). The export of rules into instruction files is
     /// planned.
     Export {
@@ -1183,7 +1183,7 @@ mod tests {
             .render_long_help()
             .to_string();
         assert!(
-            help.contains("claude-code, opencode, codex, cursor, codewhale, dsh or all"),
+            help.contains("claude-code, opencode, codex, cursor, codewhale, dsh, qwen or all"),
             "{help}"
         );
         let at = |value: &str| help.find(&format!("- {value}:")).unwrap();
@@ -1193,7 +1193,8 @@ mod tests {
                 && at("codex") < at("cursor")
                 && at("cursor") < at("codewhale")
                 && at("codewhale") < at("dsh")
-                && at("dsh") < at("all"),
+                && at("dsh") < at("qwen")
+                && at("qwen") < at("all"),
             "{help}"
         );
     }
@@ -1237,6 +1238,7 @@ mod tests {
             ("cursor", vec![Kind::Cursor]),
             ("codewhale", vec![Kind::CodeWhale]),
             ("dsh", vec![Kind::Dsh]),
+            ("qwen", vec![Kind::Qwen]),
             (
                 "all",
                 vec![
@@ -1246,6 +1248,7 @@ mod tests {
                     Kind::Cursor,
                     Kind::CodeWhale,
                     Kind::Dsh,
+                    Kind::Qwen,
                 ],
             ),
         ] {
@@ -1280,7 +1283,7 @@ mod tests {
             .render_long_help()
             .to_string();
         assert!(
-            help.contains("claude-code, opencode, codex, cursor, codewhale, dsh or all"),
+            help.contains("claude-code, opencode, codex, cursor, codewhale, dsh, qwen or all"),
             "{help}"
         );
     }

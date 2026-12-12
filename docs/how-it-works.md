@@ -266,7 +266,7 @@ anything changes.
   tools it used). Tool inputs and results are not kept, except the names of the memories the
   session wrote through the memory tools: each call of `remember`, `pin`, `settle` or `forget`
   (in every harness's transcript: Claude Code, opencode 1.x and 2.x, Codex, Cursor, CodeWhale,
-  DeepSeek Harness) links the
+  DeepSeek Harness, Qwen Code) links the
   session to that memory with a `wrote` edge (the calls in order, the first and last time, how
   many), when the memory still exists. A session indexed before this was added is linked once,
   at the next indexing run, from its transcript if that still exists. Memories written in the
@@ -319,10 +319,10 @@ memory, of the session's project and the global ones. This replaces what Claude 
   back (`uninstall`, `export --to-files`) writes the pinned memories under `## Pinned` again,
   with their titles and hooks, so a pin survives files -> graph -> files.
 - **Delivery**: the session-start hooks (Claude Code: `additionalContext`; Cursor:
-  `additional_context`) and the `use` server's instructions of each connection, computed when the
+  `additional_context`; Qwen Code: the hook's plain stdout) and the `use` server's instructions of each connection, computed when the
   connection opens (opencode, Codex, CodeWhale and DeepSeek Harness get it only there). A Claude
   Code connection whose settings hold our SessionStart hook leaves it out of the instructions, so
-  it is not sent twice; Claude Code without the hook, CodeWhale and DeepSeek Harness get the
+  it is not sent twice (so does Qwen Code's); Claude Code and Qwen Code without the hook, CodeWhale and DeepSeek Harness get the
   short form, cut to 4,096 characters of instructions (CodeWhale cuts server instructions there,
   dsh rejects a server whose instructions are too long; our server entries name the harness in
   their `env`, so the server knows); per harness: [Supported
@@ -413,7 +413,7 @@ the project's `.cursor/rules/*.mdc`, `.cursorrules` and `AGENTS.md`; CodeWhale: 
 file (the first of `~/.codewhale/AGENTS.md`, `~/.agents/AGENTS.md`, `~/.deepseek/AGENTS.md`, then
 the same names `instructions.md`) and the project's `AGENTS.md`; DeepSeek Harness:
 `$DSH_HOME/AGENTS.md` (`~/.dsh/AGENTS.md`), `$DSH_AGENTS_HOME/AGENTS.md` (`~/.agents/AGENTS.md`)
-and the project's `AGENTS.md`, `CLAUDE.md`, `AGENTS.local.md` and `CLAUDE.local.md`). A memory can contradict
+and the project's `AGENTS.md`, `CLAUDE.md`, `AGENTS.local.md` and `CLAUDE.local.md`; Qwen Code: `~/.qwen/QWEN.md`, `~/.qwen/AGENTS.md`, the project's `QWEN.md`, `AGENTS.md` and `.qwen/QWEN.local.md`). A memory can contradict
 one of their lines, for example a memory "use pnpm" against a `CLAUDE.md` line "always use npm".
 graphersal-memory never imports those rules (the agent would get them twice) and never edits
 those files; it finds the pairs worth a look, and the agent or you decide.

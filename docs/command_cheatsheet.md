@@ -1,7 +1,7 @@
 # Command cheat sheet
 
 `graphersal-memory <command> --help` has every option. Harnesses: `claude-code`, `opencode`,
-`codex`, `cursor`, `codewhale`, `dsh`, `all`.
+`codex`, `cursor`, `codewhale`, `dsh`, `qwen`, `all`.
 
 ## install
 
