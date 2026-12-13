@@ -783,3 +783,4 @@ CI (`.github/workflows/ci.yml`) runs the same three checks on Linux, macOS and W
 9. **Dependencies**: add a crate only with a reason. Declare it in `[workspace.dependencies]` and
    reference it with `workspace = true`.
 10. Commits follow Conventional Commits.
+11. **README links are absolute.** The root `README.md` is the crate's `readme` (crates.io) and crates.io resolves a relative link against `crates/graphersal-memory/`, so images and documents 404 there. Images are `https://raw.githubusercontent.com/graphersal/graphersal-memory/main/...`, documents `https://github.com/graphersal/graphersal-memory/blob/main/...`. A fix reaches crates.io only with the next published version.

@@ -8,8 +8,8 @@ Harness (`dsh`, preview) and Qwen Code (`qwen`, preview). One binary, no account
 ([status](#status)).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-always-dark.jpg">
-  <img alt="The browser UI's Always loaded tab: the memories every session starts with, grouped into how to work, about you and pinned, under a character budget" src="docs/images/ui-always.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/graphersal/graphersal-memory/main/docs/images/ui-always-dark.jpg">
+  <img alt="The browser UI's Always loaded tab: the memories every session starts with, grouped into how to work, about you and pinned, under a character budget" src="https://raw.githubusercontent.com/graphersal/graphersal-memory/main/docs/images/ui-always.jpg">
 </picture>
 
 <sub>The browser UI (`graphersal-memory ui`), showing a demo project with invented memories.</sub>
@@ -84,7 +84,7 @@ release's `SHA256SUMS`, and put the binary into `~/.local/bin` (Windows:
 your user `PATH` and to the current window's (`-NoPathUpdate` leaves it alone); `install.sh`
 does not change your `PATH` and tells you when the directory is missing from it. They change
 nothing else. Installer options, a manual download and the build
-provenance: [docs/install.md](docs/install.md#the-binary).
+provenance: [docs/install.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/install.md#the-binary).
 
 Then connect it to your agents, once:
 
@@ -174,9 +174,9 @@ What it writes, per harness (only these entries; each file is backed up first):
 The marked block (and the rules files) tells the agent how to use the memory tools and which
 memory language to use; it holds none of your memories, which reach the agent through the tools
 and the start context. JSON files are edited in place, so the rest of each file keeps its bytes.
-Exactly what is written, with captured runs of the wizard: [docs/harnesses.md](docs/harnesses.md)
-and [docs/install.md](docs/install.md). Every command on one page:
-[docs/command_cheatsheet.md](docs/command_cheatsheet.md).
+Exactly what is written, with captured runs of the wizard: [docs/harnesses.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/harnesses.md)
+and [docs/install.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/install.md). Every command on one page:
+[docs/command_cheatsheet.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/command_cheatsheet.md).
 
 ### `uninstall`
 
@@ -209,8 +209,8 @@ a token per run, and exits on Ctrl+C or 15 minutes after its last tab closed (`-
 no memory data is sent there.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-graph-dark.jpg">
-  <img alt="The browser UI's Graph tab: memories as nodes linked by relates_to, supersedes and conflicts_with edges, with one memory open in a side card" src="docs/images/ui-graph.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/graphersal/graphersal-memory/main/docs/images/ui-graph-dark.jpg">
+  <img alt="The browser UI's Graph tab: memories as nodes linked by relates_to, supersedes and conflicts_with edges, with one memory open in a side card" src="https://raw.githubusercontent.com/graphersal/graphersal-memory/main/docs/images/ui-graph.jpg">
 </picture>
 
 <sub>The Graph tab, on the same demo project with invented memories.</sub>
@@ -244,7 +244,7 @@ scored 2.19 of 5, graph memory 4.52. A graph answer cost more ($0.034 against $0
 per score point. It is one developer, one project and an LLM judge, the graph figure is the best
 of three configurations tried, and the history questions favour the graph by construction: the
 method, the full tables and every caveat are in
-[docs/ab-testing.md](docs/ab-testing.md#our-first-measurement). Measure it on your own data before
+[docs/ab-testing.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/ab-testing.md#our-first-measurement). Measure it on your own data before
 you rely on it.
 
 ## Privacy
@@ -261,7 +261,7 @@ you rely on it.
   own account (never an API key or a service of ours), after a cost estimate; summaries have a
   monthly cap ($5 by default).
 
-Details, including exactly what summaries and `bench` send: [docs/privacy.md](docs/privacy.md).
+Details, including exactly what summaries and `bench` send: [docs/privacy.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/privacy.md).
 
 ## Supported harnesses
 
@@ -277,9 +277,9 @@ Details, including exactly what summaries and `bench` send: [docs/privacy.md](do
 
 Any combination can be installed at once; they share one store and one daemon. An MCP client
 without hooks can still use the server: it imports the project's memory files and queues the
-session indexing itself. Details per harness: [docs/harnesses.md](docs/harnesses.md). Want
+session indexing itself. Details per harness: [docs/harnesses.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/harnesses.md). Want
 another harness? A harness is one module behind one interface:
-[docs/adding-a-harness.md](docs/adding-a-harness.md).
+[docs/adding-a-harness.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/adding-a-harness.md).
 
 ## Status
 
@@ -291,12 +291,12 @@ smoke-tests every binary on its platform.
 Known limits of 0.4.0:
 
 - **Cursor** support is built from Cursor's documentation and tested against fixtures; it has not
-  been run with a live Cursor yet. You can help: [docs/cursor-live-check.md](docs/cursor-live-check.md).
+  been run with a live Cursor yet. You can help: [docs/cursor-live-check.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/cursor-live-check.md).
 - **CodeWhale** support (new in 0.2.0, a preview) is built from CodeWhale's
   source (v0.10.2), tested against fixtures and run live once on macOS with a local model; a
   memory written through CodeWhale, Linux and Windows are not checked yet, and CodeWhale asks once
   per memory tool per run (it has no permanent approval for MCP tools):
-  [docs/codewhale-live-check.md](docs/codewhale-live-check.md).
+  [docs/codewhale-live-check.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/codewhale-live-check.md).
 - **DeepSeek Harness** (`dsh`) support (new in 0.3.0, a preview) is built from dsh's source (dsh-v0.2.2-rc.3)
   and tested against fixtures; it has not been run with a live dsh yet. No summaries or `bench`
   through dsh (it cannot run without tools). In the `web`, Desktop and `acp` profiles one dsh
@@ -305,8 +305,8 @@ Known limits of 0.4.0:
   right. A `dsh` installed through Volta, mise or asdf is not recognised (install it with npm, or
   run `install --harness dsh`). dsh uploads its session log, memories included, with official
   DeepSeek API requests unless you switch it off in its home layer
-  ([docs/privacy.md](docs/privacy.md#deepseek-harness-dsh)):
-  [docs/dsh-live-check.md](docs/dsh-live-check.md).
+  ([docs/privacy.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/privacy.md#deepseek-harness-dsh)):
+  [docs/dsh-live-check.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/dsh-live-check.md).
 - **Qwen Code** (`qwen`) support (new in 0.4.0, a preview) was built and run live against Qwen Code 0.29.10 with
   a local model (install, the MCP tools, the hooks, past sessions, summaries through a sandboxed
   `qwen -p`, uninstall), on macOS only. Not done: `bench` through Qwen Code; the import of its own
@@ -314,10 +314,10 @@ Known limits of 0.4.0:
   default answer); SessionEnd, which Qwen Code fires only when an interactive session exits, so
   a `qwen -p` run ends with its MCP connection. In a headless run an MCP tool must be allowed
   (`--allowed-tools 'mcp__graphersal-memory__*'`) or the run refuses it; install does not write
-  that permission. [docs/qwen-live-check.md](docs/qwen-live-check.md).
+  that permission. [docs/qwen-live-check.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/qwen-live-check.md).
 - **Claude Code in the Claude desktop app** shares the terminal's files, so one install covers
   both; chats without a folder share one project ("Claude desktop scratch"). Run live in the
-  macOS app ([docs/claude-desktop-live-check.md](docs/claude-desktop-live-check.md)); the Windows
+  macOS app ([docs/claude-desktop-live-check.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/claude-desktop-live-check.md)); the Windows
   app is not checked. Cowork sessions (a virtual machine) are not supported.
 - **Windows**: no harness has been run live on Windows yet; the daemon, install and the hooks are
   covered by the test suite there.
@@ -328,7 +328,7 @@ Known limits of 0.4.0:
 - **Checks against instruction files** use similarity thresholds not yet measured on many real
   instruction files.
 
-What comes next: [docs/roadmap.md](docs/roadmap.md).
+What comes next: [docs/roadmap.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/roadmap.md).
 
 ## Commands
 
@@ -359,7 +359,7 @@ directory, among them:
 | `updates.check` | `true`: the browser UI asks GitHub for the latest release at most once a day |
 
 How it works inside (processes, stores, the start context, conflicts):
-[docs/how-it-works.md](docs/how-it-works.md).
+[docs/how-it-works.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/how-it-works.md).
 
 ## FAQ
 
@@ -382,12 +382,12 @@ and import their memories. `bench` cannot compare against another tool yet (plan
 environment variable `GRAPHERSAL_MEMORY_DIR`) puts it elsewhere, for example to try everything on
 a throwaway store.
 
-More background: [docs/why.md](docs/why.md).
+More background: [docs/why.md](https://github.com/graphersal/graphersal-memory/blob/main/docs/why.md).
 
 ## Contributing and security
 
-Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Please report
-vulnerabilities privately: [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome: [CONTRIBUTING.md](https://github.com/graphersal/graphersal-memory/blob/main/CONTRIBUTING.md). Please report
+vulnerabilities privately: [SECURITY.md](https://github.com/graphersal/graphersal-memory/blob/main/SECURITY.md).
 
 ## Built on Graphersal
 
@@ -397,6 +397,6 @@ and an MCP endpoint ([site](https://graphersal.github.io)).
 
 ## Licence
 
-Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE). Claude, Claude
+Licensed under the [Apache License, Version 2.0](https://github.com/graphersal/graphersal-memory/blob/main/LICENSE). See [NOTICE](https://github.com/graphersal/graphersal-memory/blob/main/NOTICE). Claude, Claude
 Code, Codex, Cursor, opencode, CodeWhale, DeepSeek, DeepSeek Harness, Qwen and Qwen Code are names of their
 respective owners; graphersal-memory is not affiliated with or endorsed by any of them.
