@@ -12,6 +12,8 @@ readme = "../../README.md"
 documentation = "https://github.com/graphersal/graphersal-memory/tree/main/docs"
 keywords = ["mcp", "memory", "agents", "graph", "claude"]
 categories = ["command-line-utilities", "development-tools"]
+# crates/graphersal-memory/docs/ holds temporary copies of the README images for crates.io (docs/README.md there).
+exclude = ["/docs/"]
 
 [[bin]]
 name = "graphersal-memory"
